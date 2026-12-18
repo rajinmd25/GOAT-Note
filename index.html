@@ -12019,19 +12019,6 @@
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
           e.preventDefault();
           commitTextEditor();
-        } else if (!e.ctrlKey && !e.metaKey && !e.altKey && /^Numpad[0-9]$/.test(e.code)) {
-          const digit = parseInt(e.code.slice(6), 10);
-          const penIdx = digit === 0 ? 9 : digit - 1;
-          const targetPen = state.pens[penIdx];
-          if (targetPen) {
-            e.preventDefault();
-            state.tool = 'pen';
-            state.activePenId = targetPen.id;
-            state.selectedImageId = null;
-            closePopovers();
-            updateToolbarUI();
-            renderActiveView();
-          }
         } else if (e.key === 'Escape') {
           e.preventDefault();
           el.textEditorBox.classList.remove('open');
@@ -12645,6 +12632,19 @@
           updateToolbarUI();
         } else if (e.key.toLowerCase() === 'b') {
           el.btnSidebarToggle.click();
+        } else if (!e.ctrlKey && !e.metaKey && !e.altKey && /^Numpad[0-9]$/.test(e.code)) {
+          const digit = parseInt(e.code.slice(6), 10);
+          const penIdx = digit === 0 ? 9 : digit - 1;
+          const targetPen = state.pens[penIdx];
+          if (targetPen) {
+            e.preventDefault();
+            state.tool = 'pen';
+            state.activePenId = targetPen.id;
+            state.selectedImageId = null;
+            closePopovers();
+            updateToolbarUI();
+            renderActiveView();
+          }
         } else if (e.key === 'Escape') {
           closePopovers();
           closeNoteModal();
