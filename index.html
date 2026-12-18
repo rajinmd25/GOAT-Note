@@ -2357,19 +2357,9 @@
       // =====================================================================
       // 1. CONSTANTS & PRESETS
       // =====================================================================
-      // ★ EDIT THIS BLOCK WHENEVER YOU RELEASE A NEW UPDATE ★
-      // Bump `version` (e.g. '1.2' -> '1.3') so returning users see the pop-up once on their next refresh.
-      const APP_UPDATE_INFO = {
-        version: '1.2.1',
-        date: 'Dec 19, 2026',
-        title: "What's New",
-        items: [
-          'Fixed Numpad Pen Switching: Numpad 1–9 (and 0 for pen 10) now switches pens outside text fields instead of inside them.',
-          'New .goatnote File Format: All new saves and backups use .goatnote (older .inknote files still import cleanly).',
-          'Custom Logo & Opening Splash: Added the GOAT Note tab icon and quick launch animation.'
-        ]
-      };
-      const UPDATE_SEEN_KEY = 'goatnote_last_seen_version';
+      // Automatic GitHub commit-based update checker (shows your latest commit message once per push)
+      const GITHUB_UPDATE_API = 'https://api.github.com/repos/rajinmd25/GOAT-Note/commits?per_page=1';
+      const UPDATE_SEEN_KEY = 'goatnote_last_seen_commit';
 
       const PAGE_PRESETS = {
         A4:           { w: 794,  h: 1123, pdfW: 595.28, pdfH: 841.89, label: 'A4' },
@@ -2474,6 +2464,24 @@
             '--accent-dim': 'rgba(2, 132, 199, 0.12)',
             '--canvas-bg': '#f8fafc',
             '--grid-dot': 'rgba(15, 23, 42, 0.14)'
+          }
+        },
+        blueprint: {
+          name: 'Naval Blueprint',
+          vars: {
+            '--bg-app': '#071a33',
+            '--bg-panel': '#0b2447',
+            '--bg-elevated': '#11315c',
+            '--bg-hover': '#194073',
+            '--border': '#1e4a82',
+            '--border-strong': '#2f65a8',
+            '--text-primary': '#f0f7ff',
+            '--text-secondary': '#b6d2f2',
+            '--text-muted': '#7ba4d4',
+            '--accent': '#5ce1e6',
+            '--accent-dim': 'rgba(92, 225, 230, 0.16)',
+            '--canvas-bg': '#0a2242',
+            '--grid-dot': 'rgba(219, 239, 255, 0.22)'
           }
         }
       };
@@ -12929,43 +12937,66 @@
         });
       }
 
-      function maybeShowUpdateModal() {
-        if (!updateModalBackdrop || !APP_UPDATE_INFO || !APP_UPDATE_INFO.version) return;
+      async function maybeShowUpdateModal() {
+        if (!updateModalBackdrop || !window.fetch) return;
         let lastSeen = null;
         try { lastSeen = localStorage.getItem(UPDATE_SEEN_KEY); } catch {}
-        if (lastSeen === APP_UPDATE_INFO.version) return;
 
-        const verEl = document.getElementById('updateModalVersion');
-        const dateEl = document.getElementById('updateModalDate');
-        const titleEl = document.getElementById('updateModalTitle');
-        const listEl = document.getElementById('updateModalList');
-        if (verEl) verEl.textContent = 'v' + APP_UPDATE_INFO.version;
-        if (dateEl) dateEl.textContent = APP_UPDATE_INFO.date || '';
-        if (titleEl) titleEl.textContent = APP_UPDATE_INFO.title || "What's New";
-        if (listEl) {
-          listEl.innerHTML = '';
-          (APP_UPDATE_INFO.items || []).forEach((itemText) => {
-            const li = document.createElement('li');
-            li.textContent = itemText;
-            listEl.appendChild(li);
+        try {
+          const res = await fetch(GITHUB_UPDATE_API, {
+            cache: 'no-store',
+            headers: { Accept: 'application/vnd.github+json' }
           });
-        }
+          if (!res.ok) return;
+          const commits = await res.json();
+          const latest = Array.isArray(commits) ? commits[0] : null;
+          const sha = latest && latest.sha ? String(latest.sha) : '';
+          if (!sha || sha === lastSeen) return;
 
-        const reveal = () => {
-          updateModalBackdrop.classList.add('open');
-          try { localStorage.setItem(UPDATE_SEEN_KEY, APP_UPDATE_INFO.version); } catch {}
-        };
+          const rawMsg = (latest.commit && latest.commit.message ? String(latest.commit.message) : 'New update published').trim();
+          const msgLines = rawMsg.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+          const headline = msgLines[0] || 'New update published';
+          const detailLines = msgLines.slice(1).map(l => l.replace(/^[-*•]\s*/, '')).filter(Boolean);
 
-        // Wait for the opening splash screen to finish before popping up
-        const checkSplash = () => {
-          const splash = document.getElementById('goatSplash');
-          if (!splash || splash.classList.contains('is-leaving')) {
-            setTimeout(reveal, splash ? 460 : 80);
-          } else {
-            setTimeout(checkSplash, 150);
+          const rawDate = latest.commit && latest.commit.author && latest.commit.author.date;
+          const formattedDate = rawDate
+            ? new Date(rawDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+            : '';
+
+          const verEl = document.getElementById('updateModalVersion');
+          const dateEl = document.getElementById('updateModalDate');
+          const titleEl = document.getElementById('updateModalTitle');
+          const listEl = document.getElementById('updateModalList');
+          if (verEl) verEl.textContent = '#' + sha.slice(0, 7);
+          if (dateEl) dateEl.textContent = formattedDate;
+          if (titleEl) titleEl.textContent = "What's New";
+          if (listEl) {
+            listEl.innerHTML = '';
+            const items = detailLines.length > 0 ? [headline, ...detailLines] : [headline];
+            items.forEach((itemText) => {
+              const li = document.createElement('li');
+              li.textContent = itemText;
+              listEl.appendChild(li);
+            });
           }
-        };
-        checkSplash();
+
+          const reveal = () => {
+            updateModalBackdrop.classList.add('open');
+            try { localStorage.setItem(UPDATE_SEEN_KEY, sha); } catch {}
+          };
+
+          const checkSplash = () => {
+            const splash = document.getElementById('goatSplash');
+            if (!splash || splash.classList.contains('is-leaving')) {
+              setTimeout(reveal, splash ? 460 : 80);
+            } else {
+              setTimeout(checkSplash, 150);
+            }
+          };
+          checkSplash();
+        } catch {
+          // Offline or API rate-limited: fail silently without disturbing the user
+        }
       }
 
       init();
