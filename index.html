@@ -2268,7 +2268,7 @@
         </div>
       </div>
       <p style="font-size:12px; color:var(--text-secondary); line-height:1.5;">
-        Choose any folder on your PC to store notes directly as <code style="color:var(--accent);">.inknote</code> files on disk instead of browser cache. Your selected folder is remembered across sessions.
+        Choose any folder on your PC to store notes directly as <code style="color:var(--accent);">.goatnote</code> files on disk instead of browser cache. Your selected folder is remembered across sessions.
       </p>
       <div style="display:flex; flex-direction:column; gap:8px;">
         <button id="btnSettingsPickFolder" class="btn btn-primary" style="width:100%;">Choose / Change Local Folder…</button>
@@ -2278,14 +2278,14 @@
       <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border);">
         <label class="form-label" style="display:block; margin-bottom:6px;">Portable Backups (iPad, Android &amp; All Browsers)</label>
         <p style="font-size:12px; color:var(--text-secondary); line-height:1.45; margin:0 0 10px;">
-          Export or import <code style="color:var(--accent);">.inknote</code> / <code style="color:var(--accent);">.json</code> backup files to save on Files, iCloud Drive, Google Drive, or share across devices.
+          Export or import <code style="color:var(--accent);">.goatnote</code> / <code style="color:var(--accent);">.json</code> backup files to save on Files, iCloud Drive, Google Drive, or share across devices.
         </p>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
           <button id="btnExportCurrentNote" type="button" class="btn btn-surface" style="width:100%; font-size:12.5px;">Export Current Note</button>
           <button id="btnExportAllNotes" type="button" class="btn btn-surface" style="width:100%; font-size:12.5px;">Export All Notes</button>
         </div>
         <button id="btnImportBackup" type="button" class="btn btn-primary" style="width:100%; font-size:12.5px;">Import Backup File…</button>
-        <input id="importBackupFileInput" type="file" accept=".inknote,.json,application/json" style="display:none;" />
+        <input id="importBackupFileInput" type="file" accept=".goatnote,.inknote,.json,application/json" style="display:none;" />
       </div>
       <div class="modal-footer">
         <button id="btnDoneSettingsModal" class="btn btn-surface">Close</button>
@@ -7151,7 +7151,7 @@
             dirs.push(await readDirectoryTree(entry, entryPath, dirHandle));
           } else if (entry.kind === 'file') {
             const lower = entry.name.toLowerCase();
-            if (lower.endsWith('.inknote') || lower.endsWith('.json') || lower.endsWith('.pdf')) {
+            if (lower.endsWith('.goatnote') || lower.endsWith('.inknote') || lower.endsWith('.json') || lower.endsWith('.pdf')) {
               files.push({
                 name: entry.name,
                 kind: 'file',
@@ -7229,7 +7229,7 @@
         await dbSetSetting('savedFolderHandle', dirHandle);
         updateFolderUI();
         await refreshFolderTree();
-        // Open first .inknote file if any exists, otherwise keep/create empty state
+        // Open first .goatnote file if any exists, otherwise keep/create empty state
         const firstNote = findFirstNoteFile(state.fsTree);
         if (firstNote) {
           await openLocalFileNote(firstNote);
@@ -7240,7 +7240,7 @@
       function findFirstNoteFile(node) {
         if (!node) return null;
         for (const ch of node.children || []) {
-          if (ch.kind === 'file' && (ch.name.toLowerCase().endsWith('.inknote') || ch.name.toLowerCase().endsWith('.json'))) {
+          if (ch.kind === 'file' && (ch.name.toLowerCase().endsWith('.goatnote') || ch.name.toLowerCase().endsWith('.inknote') || ch.name.toLowerCase().endsWith('.json'))) {
             return ch;
           }
         }
@@ -7296,7 +7296,7 @@
           const text = await file.text();
           const parsed = JSON.parse(text);
           if (!parsed || !Array.isArray(parsed.pages)) {
-            showToast('Not a valid InkNote file.');
+            showToast('Not a valid GOAT Note file.');
             return;
           }
           // Replace or insert in state.notes in-memory for active viewing
@@ -7313,11 +7313,11 @@
         }
       }
 
-      async function saveNewNoteToTargetFolder(note, customExt = '.inknote') {
+      async function saveNewNoteToTargetFolder(note, customExt = '.goatnote') {
         const dirHandle = getTargetDirHandle();
         if (!dirHandle) return;
         let baseName = sanitizeFileName(note.title);
-        // Allow user-typed extension if provided (e.g. "notes.inknote" or "lab.json")
+        // Allow user-typed extension if provided (e.g. "notes.goatnote" or "lab.json")
         let fileName = /\.[a-z0-9]{2,8}$/i.test(baseName) ? baseName : (baseName + customExt);
         // Avoid accidental overwrite by appending counter if file exists
         let counter = 1;
@@ -7421,7 +7421,7 @@
               state.activeFilePath = newPath;
               const note = getActiveNote();
               if (note) {
-                note.title = newName.replace(/\.(inknote|json)$/i, '');
+                note.title = newName.replace(/\.(goatnote|inknote|json)$/i, '');
                 await writeNoteToFileHandle(newHandle, note);
               }
             }
@@ -7809,7 +7809,7 @@
           note.pages = pages;
           state.notes.push(note);
           if (state.fsRootHandle) {
-            await saveNewNoteToTargetFolder(note, '.inknote');
+            await saveNewNoteToTargetFolder(note, '.goatnote');
           } else {
             await dbPutNote(note);
           }
@@ -7955,7 +7955,7 @@
           const note = createDefaultNoteObject(title, mode, pageConfig);
           state.notes.push(note);
           if (state.fsRootHandle) {
-            await saveNewNoteToTargetFolder(note, '.inknote');
+            await saveNewNoteToTargetFolder(note, '.goatnote');
           } else {
             await dbPutNote(note);
           }
@@ -12647,7 +12647,7 @@
           const safeName = (note.title || 'note').replace(/[^a-z0-9_\- ]/gi, '_').trim() || 'note';
           triggerJsonDownload(
             { format: 'goat-note-single', version: 1, exportedAt: Date.now(), note },
-            `${safeName}.inknote`
+            `${safeName}.goatnote`
           );
           showToast('Note backup exported!');
         });
@@ -12676,7 +12676,7 @@
                 infinitePageCustomH: state.infinitePageCustomH
               }
             },
-            `GOAT-Note-Backup-${stamp}.inknote`
+            `GOAT-Note-Backup-${stamp}.goatnote`
           );
           showToast(`Exported ${state.notes.length} note${state.notes.length === 1 ? '' : 's'}!`);
         });
@@ -12699,7 +12699,7 @@
             } else if (parsed && parsed.format === 'goat-note-single' && parsed.note && Array.isArray(parsed.note.pages)) {
               incomingNotes = [parsed.note];
             } else if (parsed && Array.isArray(parsed.pages)) {
-              // Raw .inknote file saved by PC local folder sync
+              // Raw .goatnote (or legacy .inknote) file saved by PC local folder sync
               incomingNotes = [parsed];
             } else if (Array.isArray(parsed)) {
               incomingNotes = parsed.filter(n => n && Array.isArray(n.pages));
