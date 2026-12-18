@@ -8694,6 +8694,7 @@
 
           for (const entry of sortedObjs) {
             const { kind, obj } = entry;
+            if (selDragSkipSet && selDragSkipSet.has(obj.id)) continue;
             if (kind === 'image') {
               const im = getCachedImage(obj.src);
               ctx.save();
@@ -8830,7 +8831,7 @@
         } // end unified z-order render loop
 
         // Unified Selection Bounding Box & 4 Corner Control Points (hidden on PDF export)
-        if (!forExport && state.selection && state.selection.pageIdx === pageIdx && state.selection.items.length > 0) {
+        if (!forExport && !selDragSkipSet && state.selection && state.selection.pageIdx === pageIdx && state.selection.items.length > 0) {
           const b = getSelectionBounds(page);
           if (b) {
             const z = isInfinite ? state.zoom : 1;
@@ -9217,6 +9218,8 @@
       }
 
       const liveCacheCanvas = document.createElement('canvas');
+      let selDragSkipSet = null;
+      let selMoveRaf = null;
 
       function snapshotCanvasToLiveCache(canvas) {
         liveCacheCanvas.width = canvas.width;
@@ -9267,6 +9270,100 @@
           const cctx = liveCacheCanvas.getContext('2d');
           cctx.setTransform(canvas.width / pw, 0, 0, canvas.height / ph, 0, 0);
           renderPageContent(cctx, note, page, pw, ph, false, pageIdx, false, skipGeoInstruments);
+        }
+      }
+
+      function renderSelMoveFromCache(pageIdx, movingEntries) {
+        const note = getActiveNote();
+        if (!note) return;
+        const isInfinite = note.mode === 'infinite';
+        const page = isInfinite ? note.pages[0] : note.pages[pageIdx];
+        const canvas = isInfinite
+          ? el.infiniteCanvas
+          : el.pageScrollArea.querySelector(`canvas.draw-canvas[data-page-index="${pageIdx}"]`);
+        if (!canvas || !page) return;
+        const dpr = window.devicePixelRatio || 1;
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(liveCacheCanvas, 0, 0);
+        if (isInfinite) {
+          ctx.setTransform(dpr * state.zoom, 0, 0, dpr * state.zoom, state.panX * dpr, state.panY * dpr);
+        } else {
+          const lw = parseFloat(canvas.dataset.logicalW);
+          const lh = parseFloat(canvas.dataset.logicalH);
+          const sx = lw > 0 ? canvas.width / lw : dpr * state.zoom;
+          const sy = lh > 0 ? canvas.height / lh : dpr * state.zoom;
+          ctx.setTransform(sx, 0, 0, sy, 0, 0);
+        }
+        ctx.imageSmoothingEnabled = true;
+        const zRender = isInfinite ? state.zoom : 1;
+
+        for (const entry of movingEntries) {
+          const { kind, obj } = entry;
+          if (kind === 'image') {
+            const im = getCachedImage(obj.src);
+            ctx.save();
+            if (obj.rotation) {
+              const icx = obj.x + obj.w / 2, icy = obj.y + obj.h / 2;
+              ctx.translate(icx, icy); ctx.rotate(obj.rotation); ctx.translate(-icx, -icy);
+            }
+            if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, obj.x, obj.y, obj.w, obj.h);
+            ctx.restore();
+          } else if (kind === 'text') {
+            ctx.save();
+            if (obj.rotation) {
+              const tcx = obj.x + (obj.w || obj._w || 60) / 2, tcy = obj.y + (obj.h || obj._h || 24) / 2;
+              ctx.translate(tcx, tcy); ctx.rotate(obj.rotation); ctx.translate(-tcx, -tcy);
+            }
+            drawTextObject(ctx, obj);
+            ctx.restore();
+          } else if (kind === 'eq') {
+            const im = obj.svgDataUrl ? getCachedImage(obj.svgDataUrl) : null;
+            if (im && im.complete && im.naturalWidth > 0) {
+              ctx.save();
+              if (obj.rotation) {
+                const ecx = obj.x + obj.w / 2, ecy = obj.y + obj.h / 2;
+                ctx.translate(ecx, ecy); ctx.rotate(obj.rotation); ctx.translate(-ecx, -ecy);
+              }
+              ctx.drawImage(im, obj.x, obj.y, obj.w, obj.h);
+              ctx.restore();
+            }
+          } else if (kind === 'fill') {
+            ctx.save();
+            if (obj.rotation) {
+              const fcx = obj.x + obj.w / 2, fcy = obj.y + obj.h / 2;
+              ctx.translate(fcx, fcy); ctx.rotate(obj.rotation); ctx.translate(-fcx, -fcy);
+            }
+            drawFillObject(ctx, obj);
+            ctx.restore();
+          } else if (kind === 'stroke') {
+            drawStroke(ctx, obj);
+          } else if (kind === 'dim') {
+            drawDimObject(ctx, obj, zRender);
+          }
+        }
+
+        // Draw live selection bounding box around moved items
+        const b = getSelectionBounds(page);
+        if (b) {
+          ctx.save();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.5 / zRender;
+          ctx.setLineDash([6 / zRender, 4 / zRender]);
+          ctx.strokeRect(b.x, b.y, b.w, b.h);
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+        // Draw snap target indicator if snapping while dragging
+        if (state.geoSnapPoint) {
+          const sp = state.geoSnapPoint;
+          ctx.save();
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 2 / zRender;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, 6 / zRender, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
         }
       }
 
@@ -10035,8 +10132,8 @@
                     const objs = getSelectedObjects(page);
                     const mvStrokes = unlocked(objs.strokes);
                     const selStrokeIds = new Set(mvStrokes.map(s => s.id));
-                    geoSnapCache = getGeoSnapCandidates(page, selStrokeIds);
                     activePointer = {
+                      selStrokeIds,
                       id: e.pointerId,
                       mode: 'sel-move',
                       pageIdx,
@@ -11267,6 +11364,36 @@
               }
               activePointer.dragging = true;
               pushUndoSnapshot();
+              // Build one-time background cache excluding moving objects for smooth 60-120fps dragging
+              const mvIds = new Set();
+              const mvEntries = [];
+              activePointer.origStrokes.forEach(o => { mvIds.add(o.ref.id); mvEntries.push({ kind: 'stroke', obj: o.ref, z: o.ref.z || 0 }); });
+              activePointer.origTexts.forEach(o => { mvIds.add(o.ref.id); mvEntries.push({ kind: 'text', obj: o.ref, z: o.ref.z || 0 }); });
+              activePointer.origEqs.forEach(o => { mvIds.add(o.ref.id); mvEntries.push({ kind: 'eq', obj: o.ref, z: o.ref.z || 0 }); });
+              (activePointer.origFills || []).forEach(o => { mvIds.add(o.ref.id); mvEntries.push({ kind: 'fill', obj: o.ref, z: o.ref.z || 0 }); });
+              activePointer.origImgs.forEach(o => { mvIds.add(o.ref.id); mvEntries.push({ kind: 'image', obj: o.ref, z: o.ref.z || 0 }); });
+              (activePointer.origDims || []).forEach(o => { mvIds.add(o.ref.id); mvEntries.push({ kind: 'dim', obj: o.ref, z: o.ref.z || 0 }); });
+              mvEntries.sort((a, b) => (a.z || 0) - (b.z || 0));
+              activePointer.movingEntries = mvEntries;
+              activePointer.hasMoveCache = true;
+              selDragSkipSet = mvIds;
+              try {
+                renderBasePageToLiveCache(activePointer.pageIdx, false);
+              } finally {
+                selDragSkipSet = null;
+              }
+              // Lazy geo-snap cache: only compute when dragging 1-4 geometric/short strokes
+              if (activePointer.origStrokes.length > 0 && activePointer.origStrokes.length <= 4) {
+                const wantsSnap = activePointer.origStrokes.some(o => o.geoCenter || (o.ref.sharp && o.points.length <= 16));
+                if (wantsSnap) {
+                  const dragNote = getActiveNote();
+                  const dragPage = dragNote?.pages[activePointer.pageIdx];
+                  if (dragPage) {
+                    const exclIds = activePointer.selStrokeIds || new Set(activePointer.origStrokes.map(o => o.ref.id));
+                    geoSnapCache = getGeoSnapCandidates(dragPage, exclIds);
+                  }
+                }
+              }
             }
             let dx = pt.x - activePointer.startX;
             let dy = pt.y - activePointer.startY;
@@ -11324,7 +11451,20 @@
               Object.assign(o.ref, o.orig);
               moveDimBy(o.ref, dx, dy);
             });
-            scheduleSelPageRender(activePointer.pageIdx);
+            if (activePointer.hasMoveCache && activePointer.movingEntries) {
+              if (!selMoveRaf) {
+                const pIdx = activePointer.pageIdx;
+                const mvE = activePointer.movingEntries;
+                selMoveRaf = requestAnimationFrame(() => {
+                  selMoveRaf = null;
+                  if (activePointer && activePointer.mode === 'sel-move' && activePointer.hasMoveCache) {
+                    renderSelMoveFromCache(pIdx, mvE);
+                  }
+                });
+              }
+            } else {
+              scheduleSelPageRender(activePointer.pageIdx);
+            }
           } else if (activePointer.mode === 'sel-resize') {
             const ap = activePointer;
             const rawW = ap.corner.includes('r') ? (pt.x - ap.ax) : (ap.ax - pt.x);
@@ -11672,8 +11812,15 @@
             renderSinglePage(activePointer.pageIdx);
           }
 
+          if (selMoveRaf) {
+            cancelAnimationFrame(selMoveRaf);
+            selMoveRaf = null;
+          }
           state.geoSnapPoint = null;
           geoSnapCache = null;
+          if (activePointer.mode === 'sel-move' && activePointer.dragging) {
+            renderSinglePage(activePointer.pageIdx);
+          }
           if (activePointer.mode === 'sel-resize') {
             updateSelectionBar();
           }
