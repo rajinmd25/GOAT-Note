@@ -1472,15 +1472,18 @@
     }
     .update-badge {
       display: inline-block;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      padding: 2px 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      line-height: 1.35;
+      padding: 3px 9px;
       border-radius: 999px;
       color: var(--accent);
       background: rgba(56, 189, 248, 0.14);
       border: 1px solid rgba(56, 189, 248, 0.28);
       margin-bottom: 6px;
+      max-width: 100%;
+      word-break: break-word;
     }
     .update-date {
       font-size: 11.5px;
@@ -1568,10 +1571,14 @@
       </div>
 
       <div class="topbar-center">
-        <!-- Select Tool (Single / Box / Lasso) -->
-        <button id="toolSelect" class="btn btn-icon" title="Select (V) — Click again to switch Single / Box / Lasso">
+        <!-- Select Tool (Single / Box) -->
+        <button id="toolSelect" class="btn btn-icon" title="Select / Box Select (V)">
           <svg id="selectToolIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
           <span id="selectModeLabel" style="display:none;">Select</span>
+        </button>
+        <!-- Dedicated Lasso Select Tool -->
+        <button id="toolLasso" class="btn btn-icon" title="Lasso Select">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 22a5 5 0 0 1-2-4"/><path d="M7 16.93c.96.43 1.96.74 2.99.91"/><path d="M3.34 14A6.8 6.8 0 0 1 2 10c0-4.42 4.48-8 10-8s10 3.58 10 8a7.19 7.19 0 0 1-.33 2"/><path d="M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/><path d="M14.33 22h-.09a.35.35 0 0 1-.24-.32v-10a.34.34 0 0 1 .33-.34c.08 0 .15.03.21.08l7.34 6a.33.33 0 0 1-.21.59h-4.49l-2.57 3.85a.35.35 0 0 1-.28.14z"/></svg>
         </button>
         <!-- Dedicated Node / Endpoint Edit Tool -->
         <button id="toolNodeEdit" class="btn btn-icon" title="Node / Endpoint Edit — Drag vertices or box-select multiple overlapping endpoints (snaps to geometry)">
@@ -2896,6 +2903,7 @@
         pensContainer: document.getElementById('pensContainer'),
         btnNewPen: document.getElementById('btnNewPen'),
         toolSelect: document.getElementById('toolSelect'),
+        toolLasso: document.getElementById('toolLasso'),
         selectModeLabel: document.getElementById('selectModeLabel'),
         selectPopover: document.getElementById('selectPopover'),
         btnCloseSelectPopover: document.getElementById('btnCloseSelectPopover'),
@@ -3248,7 +3256,8 @@
       }
 
       function updateToolbarUI() {
-        el.toolSelect.classList.toggle('active', state.tool === 'select');
+        el.toolSelect.classList.toggle('active', state.tool === 'select' && state.selectMode !== 'lasso');
+        if (el.toolLasso) el.toolLasso.classList.toggle('active', state.tool === 'select' && state.selectMode === 'lasso');
         el.toolLine.classList.toggle('active', state.tool === 'shape-line');
         el.toolArrow.classList.toggle('active', state.tool === 'shape-arrow');
         el.geoArrowModeWrap.style.display = state.tool === 'shape-arrow' ? 'inline-flex' : 'none';
@@ -3309,9 +3318,7 @@
         el.selectModeLabel.textContent = modeNames[state.selectMode] || 'Select';
         const selSvg = document.getElementById('selectToolIcon');
         if (selSvg) {
-          selSvg.innerHTML = state.selectMode === 'lasso'
-            ? '<path d="M7 22a5 5 0 0 1-2-4"/><path d="M7 16.93c.96.43 1.96.74 2.99.91"/><path d="M3.34 14A6.8 6.8 0 0 1 2 10c0-4.42 4.48-8 10-8s10 3.58 10 8a7.19 7.19 0 0 1-.33 2"/><path d="M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/><path d="M14.33 22h-.09a.35.35 0 0 1-.24-.32v-10a.34.34 0 0 1 .33-.34c.08 0 .15.03.21.08l7.34 6a.33.33 0 0 1-.21.59h-4.49l-2.57 3.85a.35.35 0 0 1-.28.14z"/>'
-            : '<path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/>';
+          selSvg.innerHTML = '<path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/>';
         }
         el.btnSelectBox.classList.toggle('active', state.selectMode !== 'lasso');
         el.btnSelectLasso.classList.toggle('active', state.selectMode === 'lasso');
@@ -3946,21 +3953,23 @@
       }
 
       el.toolSelect.addEventListener('click', () => {
-        if (state.tool === 'select') {
-          if (el.selectPopover.classList.contains('open')) {
-            closePopovers();
-          } else {
-            closePopovers();
-            positionPopover(el.selectPopover, el.toolSelect);
-            el.selectPopover.classList.add('open');
-          }
-        } else {
+        state.selectMode = 'box';
+        state.tool = 'select';
+        dbSetSetting('selectMode', 'box');
+        closePopovers();
+        updateToolbarUI();
+        renderActiveView();
+      });
+      if (el.toolLasso) {
+        el.toolLasso.addEventListener('click', () => {
+          state.selectMode = 'lasso';
           state.tool = 'select';
+          dbSetSetting('selectMode', 'lasso');
           closePopovers();
           updateToolbarUI();
           renderActiveView();
-        }
-      });
+        });
+      }
       el.btnCloseSelectPopover.addEventListener('click', closePopovers);
       el.toolNodeEdit.addEventListener('click', () => {
         state.tool = 'node-edit';
@@ -12967,17 +12976,21 @@
           const dateEl = document.getElementById('updateModalDate');
           const titleEl = document.getElementById('updateModalTitle');
           const listEl = document.getElementById('updateModalList');
-          if (verEl) verEl.textContent = '#' + sha.slice(0, 7);
+          if (verEl) verEl.textContent = headline;
           if (dateEl) dateEl.textContent = formattedDate;
           if (titleEl) titleEl.textContent = "What's New";
           if (listEl) {
             listEl.innerHTML = '';
-            const items = detailLines.length > 0 ? [headline, ...detailLines] : [headline];
-            items.forEach((itemText) => {
-              const li = document.createElement('li');
-              li.textContent = itemText;
-              listEl.appendChild(li);
-            });
+            if (detailLines.length > 0) {
+              listEl.style.display = 'flex';
+              detailLines.forEach((itemText) => {
+                const li = document.createElement('li');
+                li.textContent = itemText;
+                listEl.appendChild(li);
+              });
+            } else {
+              listEl.style.display = 'none';
+            }
           }
 
           const reveal = () => {
