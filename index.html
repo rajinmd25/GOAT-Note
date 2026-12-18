@@ -2107,6 +2107,18 @@
         <button id="btnSettingsReconnect" class="btn btn-surface" style="width:100%; display:none;">Reconnect Saved Folder</button>
         <button id="btnSettingsDisconnect" class="btn btn-danger" style="width:100%; display:none;">Disconnect Folder (Use Browser Storage)</button>
       </div>
+      <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border);">
+        <label class="form-label" style="display:block; margin-bottom:6px;">Portable Backups (iPad, Android &amp; All Browsers)</label>
+        <p style="font-size:12px; color:var(--text-secondary); line-height:1.45; margin:0 0 10px;">
+          Export or import <code style="color:var(--accent);">.inknote</code> / <code style="color:var(--accent);">.json</code> backup files to save on Files, iCloud Drive, Google Drive, or share across devices.
+        </p>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+          <button id="btnExportCurrentNote" type="button" class="btn btn-surface" style="width:100%; font-size:12.5px;">Export Current Note</button>
+          <button id="btnExportAllNotes" type="button" class="btn btn-surface" style="width:100%; font-size:12.5px;">Export All Notes</button>
+        </div>
+        <button id="btnImportBackup" type="button" class="btn btn-primary" style="width:100%; font-size:12.5px;">Import Backup File…</button>
+        <input id="importBackupFileInput" type="file" accept=".inknote,.json,application/json" style="display:none;" />
+      </div>
       <div class="modal-footer">
         <button id="btnDoneSettingsModal" class="btn btn-surface">Close</button>
       </div>
@@ -2626,6 +2638,10 @@
         btnSettingsPickFolder: document.getElementById('btnSettingsPickFolder'),
         btnSettingsReconnect: document.getElementById('btnSettingsReconnect'),
         btnSettingsDisconnect: document.getElementById('btnSettingsDisconnect'),
+        btnExportCurrentNote: document.getElementById('btnExportCurrentNote'),
+        btnExportAllNotes: document.getElementById('btnExportAllNotes'),
+        btnImportBackup: document.getElementById('btnImportBackup'),
+        importBackupFileInput: document.getElementById('importBackupFileInput'),
         btnDoneSettingsModal: document.getElementById('btnDoneSettingsModal'),
         btnOpenPdf: document.getElementById('btnOpenPdf'),
         openPdfFileInput: document.getElementById('openPdfFileInput'),
@@ -12443,6 +12459,115 @@
       });
       el.btnCloseSettingsModal.addEventListener('click', () => el.settingsModalBackdrop.classList.remove('open'));
       el.btnDoneSettingsModal.addEventListener('click', () => el.settingsModalBackdrop.classList.remove('open'));
+      function triggerJsonDownload(payload, filename) {
+        const json = JSON.stringify(payload);
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 3000);
+      }
+
+      if (el.btnExportCurrentNote) {
+        el.btnExportCurrentNote.addEventListener('click', () => {
+          const note = getActiveNote();
+          if (!note) { showToast('No active note to export'); return; }
+          const safeName = (note.title || 'note').replace(/[^a-z0-9_\- ]/gi, '_').trim() || 'note';
+          triggerJsonDownload(
+            { format: 'goat-note-single', version: 1, exportedAt: Date.now(), note },
+            `${safeName}.inknote`
+          );
+          showToast('Note backup exported!');
+        });
+      }
+
+      if (el.btnExportAllNotes) {
+        el.btnExportAllNotes.addEventListener('click', () => {
+          if (!state.notes || state.notes.length === 0) { showToast('No notes to export'); return; }
+          const stamp = new Date().toISOString().slice(0, 10);
+          triggerJsonDownload(
+            {
+              format: 'goat-note-backup',
+              version: 1,
+              exportedAt: Date.now(),
+              notes: state.notes,
+              settings: {
+                theme: state.theme,
+                pens: state.pens,
+                highlighter: state.highlighter,
+                snapOptions: state.snapOptions,
+                pressureEnabled: state.pressureEnabled,
+                penOnly: state.penOnly,
+                showInfinitePageBorders: state.showInfinitePageBorders,
+                infinitePagePreset: state.infinitePagePreset,
+                infinitePageCustomW: state.infinitePageCustomW,
+                infinitePageCustomH: state.infinitePageCustomH
+              }
+            },
+            `GOAT-Note-Backup-${stamp}.inknote`
+          );
+          showToast(`Exported ${state.notes.length} note${state.notes.length === 1 ? '' : 's'}!`);
+        });
+      }
+
+      if (el.btnImportBackup && el.importBackupFileInput) {
+        el.btnImportBackup.addEventListener('click', () => {
+          el.importBackupFileInput.value = '';
+          el.importBackupFileInput.click();
+        });
+        el.importBackupFileInput.addEventListener('change', async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            const raw = await file.text();
+            const parsed = JSON.parse(raw);
+            let incomingNotes = [];
+            if (parsed && parsed.format === 'goat-note-backup' && Array.isArray(parsed.notes)) {
+              incomingNotes = parsed.notes;
+            } else if (parsed && parsed.format === 'goat-note-single' && parsed.note && Array.isArray(parsed.note.pages)) {
+              incomingNotes = [parsed.note];
+            } else if (parsed && Array.isArray(parsed.pages)) {
+              // Raw .inknote file saved by PC local folder sync
+              incomingNotes = [parsed];
+            } else if (Array.isArray(parsed)) {
+              incomingNotes = parsed.filter(n => n && Array.isArray(n.pages));
+            }
+            if (incomingNotes.length === 0) {
+              showToast('Invalid or empty backup file');
+              return;
+            }
+            const existingIds = new Set(state.notes.map(n => n.id));
+            let lastImportedId = null;
+            for (const srcNote of incomingNotes) {
+              const copy = JSON.parse(JSON.stringify(srcNote));
+              if (!copy.id || existingIds.has(copy.id)) {
+                copy.id = uid('note');
+                copy.title = (copy.title || 'Imported Note') + ' (Imported)';
+              }
+              copy.updatedAt = Date.now();
+              if (!copy.createdAt) copy.createdAt = copy.updatedAt;
+              if (Array.isArray(copy.pages)) {
+                copy.pages.forEach(pg => ensurePageLayers(pg));
+              }
+              state.notes.push(copy);
+              existingIds.add(copy.id);
+              await dbPutNote(copy);
+              lastImportedId = copy.id;
+            }
+            renderNotesList();
+            if (lastImportedId) openNote(lastImportedId);
+            showToast(`Imported ${incomingNotes.length} note${incomingNotes.length === 1 ? '' : 's'}!`);
+          } catch (err) {
+            console.error('Import failed:', err);
+            showToast('Could not import file — invalid JSON');
+          }
+        });
+      }
+
       el.btnSettingsDisconnect.addEventListener('click', () => {
         state.fsRootHandle = null;
         state.fsTree = null;
