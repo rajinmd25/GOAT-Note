@@ -1464,6 +1464,42 @@
       }
       .splash-ring { display: none; }
     }
+
+    /* What's New Update Modal */
+    #updateModalBackdrop .modal {
+      width: min(440px, 92vw);
+      max-width: 440px;
+    }
+    .update-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      margin-bottom: 6px;
+    }
+    .update-date {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-left: 8px;
+    }
+    .update-list {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      color: var(--text);
+      font-size: 13.5px;
+      line-height: 1.48;
+    }
+    .update-list li::marker {
+      color: var(--accent);
+    }
   </style>
 </head>
 <body>
@@ -2293,6 +2329,25 @@
     </div>
   </div>
 
+  <!-- What's New Update Modal -->
+  <div id="updateModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
+    <div class="modal">
+      <div class="modal-header" style="align-items:flex-start;">
+        <div>
+          <div>
+            <span id="updateModalVersion" class="update-badge">v1.2</span>
+            <span id="updateModalDate" class="update-date"></span>
+          </div>
+          <h2 id="updateModalTitle" class="modal-title">What's New</h2>
+        </div>
+        <button id="btnCloseUpdateModal" type="button" class="btn btn-icon" aria-label="Close update notice">✕</button>
+      </div>
+      <div class="modal-body" style="padding-top:4px;">
+        <ul id="updateModalList" class="update-list"></ul>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script>
@@ -2302,6 +2357,20 @@
       // =====================================================================
       // 1. CONSTANTS & PRESETS
       // =====================================================================
+      // ★ EDIT THIS BLOCK WHENEVER YOU RELEASE A NEW UPDATE ★
+      // Bump `version` (e.g. '1.2' -> '1.3') so returning users see the pop-up once on their next refresh.
+      const APP_UPDATE_INFO = {
+        version: '1.2',
+        date: 'Dec 19, 2026',
+        title: "What's New",
+        items: [
+          'Numpad Pen Switching: Press Numpad 1–9 (and 0 for pen 10) to switch pens in order.',
+          'New .goatnote File Format: All new saves and backups use .goatnote (older .inknote files still import cleanly).',
+          'Custom Logo & Opening Splash: Added the GOAT Note tab icon and quick launch animation.'
+        ]
+      };
+      const UPDATE_SEEN_KEY = 'goatnote_last_seen_version';
+
       const PAGE_PRESETS = {
         A4:           { w: 794,  h: 1123, pdfW: 595.28, pdfH: 841.89, label: 'A4' },
         A4_LANDSCAPE: { w: 1123, h: 794,  pdfW: 841.89, pdfH: 595.28, label: 'A4 Land' },
@@ -3145,10 +3214,11 @@
       // =====================================================================
       function renderPensBar() {
         el.pensContainer.innerHTML = '';
-        state.pens.forEach((pen) => {
+        state.pens.forEach((pen, idx) => {
           const btn = document.createElement('button');
           btn.className = 'pen-btn' + (state.tool === 'pen' && state.activePenId === pen.id ? ' active' : '');
-          btn.title = `Pen (${pen.width}px) — Click again to edit (Alt+Drag on canvas to resize)`;
+          const numHint = idx < 9 ? ` [Num ${idx + 1}]` : (idx === 9 ? ' [Num 0]' : '');
+          btn.title = `Pen ${idx + 1}${numHint} (${pen.width}px) — Click again to edit (Alt+Drag on canvas to resize)`;
           btn.innerHTML = `
             <span class="pen-swatch" style="background:${pen.color};"></span>
             <span class="pen-size-label">${pen.width}</span>
@@ -11949,6 +12019,19 @@
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
           e.preventDefault();
           commitTextEditor();
+        } else if (!e.ctrlKey && !e.metaKey && !e.altKey && /^Numpad[0-9]$/.test(e.code)) {
+          const digit = parseInt(e.code.slice(6), 10);
+          const penIdx = digit === 0 ? 9 : digit - 1;
+          const targetPen = state.pens[penIdx];
+          if (targetPen) {
+            e.preventDefault();
+            state.tool = 'pen';
+            state.activePenId = targetPen.id;
+            state.selectedImageId = null;
+            closePopovers();
+            updateToolbarUI();
+            renderActiveView();
+          }
         } else if (e.key === 'Escape') {
           e.preventDefault();
           el.textEditorBox.classList.remove('open');
@@ -12449,7 +12532,7 @@
       // 17. KEYBOARD SHORTCUTS & RESIZE
       // =====================================================================
       window.addEventListener('keydown', (e) => {
-        if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'SELECT' || document.activeElement?.tagName === 'TEXTAREA') {
+        if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'SELECT' || document.activeElement?.tagName === 'TEXTAREA' || document.activeElement?.isContentEditable) {
           if (e.key === 'Escape') {
             commitTextEditor();
             closeLatexEditor();
@@ -12566,6 +12649,7 @@
           closePopovers();
           closeNoteModal();
           closeConfirm();
+          if (typeof closeUpdateModal === 'function') closeUpdateModal();
           state.selectedImageId = null;
           renderActiveView();
         }
@@ -12829,7 +12913,63 @@
         openNote(sorted[0].id);
       }
 
+      const updateModalBackdrop = document.getElementById('updateModalBackdrop');
+      const btnCloseUpdateModal = document.getElementById('btnCloseUpdateModal');
+
+      function closeUpdateModal() {
+        if (updateModalBackdrop) updateModalBackdrop.classList.remove('open');
+      }
+
+      if (btnCloseUpdateModal) {
+        btnCloseUpdateModal.addEventListener('click', closeUpdateModal);
+      }
+      if (updateModalBackdrop) {
+        updateModalBackdrop.addEventListener('click', (e) => {
+          if (e.target === updateModalBackdrop) closeUpdateModal();
+        });
+      }
+
+      function maybeShowUpdateModal() {
+        if (!updateModalBackdrop || !APP_UPDATE_INFO || !APP_UPDATE_INFO.version) return;
+        let lastSeen = null;
+        try { lastSeen = localStorage.getItem(UPDATE_SEEN_KEY); } catch {}
+        if (lastSeen === APP_UPDATE_INFO.version) return;
+
+        const verEl = document.getElementById('updateModalVersion');
+        const dateEl = document.getElementById('updateModalDate');
+        const titleEl = document.getElementById('updateModalTitle');
+        const listEl = document.getElementById('updateModalList');
+        if (verEl) verEl.textContent = 'v' + APP_UPDATE_INFO.version;
+        if (dateEl) dateEl.textContent = APP_UPDATE_INFO.date || '';
+        if (titleEl) titleEl.textContent = APP_UPDATE_INFO.title || "What's New";
+        if (listEl) {
+          listEl.innerHTML = '';
+          (APP_UPDATE_INFO.items || []).forEach((itemText) => {
+            const li = document.createElement('li');
+            li.textContent = itemText;
+            listEl.appendChild(li);
+          });
+        }
+
+        const reveal = () => {
+          updateModalBackdrop.classList.add('open');
+          try { localStorage.setItem(UPDATE_SEEN_KEY, APP_UPDATE_INFO.version); } catch {}
+        };
+
+        // Wait for the opening splash screen to finish before popping up
+        const checkSplash = () => {
+          const splash = document.getElementById('goatSplash');
+          if (!splash || splash.classList.contains('is-leaving')) {
+            setTimeout(reveal, splash ? 460 : 80);
+          } else {
+            setTimeout(checkSplash, 150);
+          }
+        };
+        checkSplash();
+      }
+
       init();
+      maybeShowUpdateModal();
     })();
   </script>
 </body>
