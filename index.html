@@ -1589,7 +1589,7 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
         </button>
         <button id="btnModeBadge" class="mode-badge" title="Note Mode & Page Settings">Infinite</button>
-        <button id="appVersionBadge" type="button" class="version-badge" title="View latest update notes">v1.3.6</button>
+        <button id="appVersionBadge" type="button" class="version-badge" title="View latest update notes">v1.3.7</button>
       </div>
 
       <div class="topbar-center">
@@ -3251,28 +3251,46 @@
         await writable.close();
       }
 
+      let pendingSaveNote = null;
+      async function flushPendingSave() {
+        if (!pendingSaveNote) return;
+        const note = pendingSaveNote;
+        pendingSaveNote = null;
+        clearTimeout(state.saveTimer);
+        state.saveTimer = null;
+        el.saveStatus.textContent = 'Saving…';
+        el.saveStatus.classList.add('saving');
+        if (state.fsRootHandle && state.activeFileHandle) {
+          try {
+            await writeNoteToFileHandle(state.activeFileHandle, note);
+          } catch (err) {
+            console.error(err);
+            showToast('Could not write to local file.');
+          }
+        } else {
+          await dbPutNote(note);
+        }
+        el.saveStatus.classList.remove('saving');
+        if (!state.fsRootHandle) renderNotesList();
+      }
+
       function scheduleSave() {
         const note = getActiveNote();
         if (!note) return;
         note.updatedAt = Date.now();
-        el.saveStatus.textContent = 'Saving…';
-        el.saveStatus.classList.add('saving');
+        pendingSaveNote = note;
         clearTimeout(state.saveTimer);
-        state.saveTimer = setTimeout(async () => {
-          if (state.fsRootHandle && state.activeFileHandle) {
-            try {
-              await writeNoteToFileHandle(state.activeFileHandle, note);
-            } catch (err) {
-              console.error(err);
-              showToast('Could not write to local file.');
-            }
-          } else {
-            await dbPutNote(note);
-          }
-          el.saveStatus.classList.remove('saving');
-          if (!state.fsRootHandle) renderNotesList();
-        }, 350);
+        state.saveTimer = setTimeout(() => {
+          flushPendingSave();
+        }, 4000);
       }
+
+      window.addEventListener('beforeunload', () => {
+        if (pendingSaveNote) flushPendingSave();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden' && pendingSaveNote) flushPendingSave();
+      });
 
       // =====================================================================
       // 7. PENS & TOOLS UI
@@ -8581,11 +8599,42 @@
         const layer = getActiveLayer(page);
         if (!layer) return false;
         let changed = false;
+        let dMinX = Infinity, dMinY = Infinity, dMaxX = -Infinity, dMaxY = -Infinity;
+        const expandDirty = (x0, y0, x1, y1) => {
+          if (x0 < dMinX) dMinX = x0;
+          if (y0 < dMinY) dMinY = y0;
+          if (x1 > dMaxX) dMaxX = x1;
+          if (y1 > dMaxY) dMaxY = y1;
+        };
         const nextStrokes = [];
+
+        const segMinX = Math.min(ax, bx);
+        const segMaxX = Math.max(ax, bx);
+        const segMinY = Math.min(ay, by);
+        const segMaxY = Math.max(ay, by);
 
         for (const stroke of (layer.strokes || [])) {
           if (stroke.locked) { nextStrokes.push(stroke); continue; }
-          const effRadiusSq = (radius + stroke.width * 0.45) ** 2;
+          const effR = radius + stroke.width * 0.45;
+          const pts0 = stroke.points;
+          if (!pts0 || pts0.length === 0) { continue; }
+          if (!stroke._bbox) {
+            let sx0 = Infinity, sy0 = Infinity, sx1 = -Infinity, sy1 = -Infinity;
+            for (let k = 0; k < pts0.length; k++) {
+              const p = pts0[k];
+              if (p.x < sx0) sx0 = p.x;
+              if (p.y < sy0) sy0 = p.y;
+              if (p.x > sx1) sx1 = p.x;
+              if (p.y > sy1) sy1 = p.y;
+            }
+            stroke._bbox = { x0: sx0 - stroke.width, y0: sy0 - stroke.width, x1: sx1 + stroke.width, y1: sy1 + stroke.width };
+          }
+          const bb = stroke._bbox;
+          if (bb.x1 < segMinX - effR || bb.x0 > segMaxX + effR || bb.y1 < segMinY - effR || bb.y0 > segMaxY + effR) {
+            nextStrokes.push(stroke);
+            continue;
+          }
+          const effRadiusSq = effR * effR;
 
           if (mode === 'stroke') {
             let hit = false;
@@ -8602,6 +8651,7 @@
             }
             if (hit) {
               changed = true;
+              expandDirty(bb.x0 - 4, bb.y0 - 4, bb.x1 + 4, bb.y1 + 4);
             } else {
               nextStrokes.push(stroke);
             }
@@ -8617,6 +8667,16 @@
             if (dSq <= effRadiusSq) {
               strokeTouched = true;
               changed = true;
+              const pad = effR + stroke.width + 6;
+              expandDirty(pt.x - pad, pt.y - pad, pt.x + pad, pt.y + pad);
+              if (i > 0) {
+                const prev = stroke.points[i - 1];
+                expandDirty(prev.x - pad, prev.y - pad, prev.x + pad, prev.y + pad);
+              }
+              if (i + 1 < stroke.points.length) {
+                const nxt = stroke.points[i + 1];
+                expandDirty(nxt.x - pad, nxt.y - pad, nxt.x + pad, nxt.y + pad);
+              }
               if (currentSeg.length >= 2) {
                 nextStrokes.push({ ...stroke, id: uid('st'), points: currentSeg, closed: false, _bbox: null });
               }
@@ -8636,8 +8696,9 @@
         if (changed) {
           layer.strokes = nextStrokes;
           geoSnapCache = null;
+          return { x0: dMinX, y0: dMinY, x1: dMaxX, y1: dMaxY };
         }
-        return changed;
+        return null;
       }
 
       // =====================================================================
@@ -8715,26 +8776,237 @@
         ctx.restore();
       }
 
-      function renderPageContent(ctx, note, page, logicalW, logicalH, isInfinite = false, pageIdx = 0, forExport = false, skipGeoInstruments = false) {
+      function drawLiveOverlays(ctx, page, isInfinite, pageIdx, skipGeoInstruments = false) {
+        if (!page) return;
+        const zLive = isInfinite ? state.zoom : 1;
+        if (state.dimDraft) {
+          drawDimObject(ctx, state.dimDraft, zLive);
+        }
+        if (state.dimLengthDraft) {
+          const ld = state.dimLengthDraft;
+          ctx.save();
+          ctx.fillStyle = ld.color;
+          ctx.strokeStyle = ld.color;
+          ctx.lineWidth = 1.2 / zLive;
+          ctx.beginPath();
+          ctx.arc(ld.x1, ld.y1, 4.5 / zLive, 0, Math.PI * 2);
+          ctx.fill();
+          if (ld.step === 1 && ld.curPt) {
+            ctx.setLineDash([4 / zLive, 3 / zLive]);
+            ctx.beginPath();
+            ctx.moveTo(ld.x1, ld.y1);
+            ctx.lineTo(ld.curPt.x, ld.curPt.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            drawDimObject(ctx, {
+              kind: 'length',
+              x1: ld.x1, y1: ld.y1,
+              x2: ld.curPt.x, y2: ld.curPt.y,
+              offset: 28,
+              color: ld.color,
+              fontSize: 12
+            }, zLive);
+          } else if (ld.step === 2) {
+            drawDimObject(ctx, {
+              kind: 'length',
+              x1: ld.x1, y1: ld.y1,
+              x2: ld.x2, y2: ld.y2,
+              offset: ld.offset ?? 28,
+              color: ld.color,
+              fontSize: 12
+            }, zLive);
+          }
+          ctx.restore();
+        }
+        if (state.dimRadiusDraft) {
+          const rd = state.dimRadiusDraft;
+          drawDimObject(ctx, {
+            kind: 'radius',
+            cx: rd.cx, cy: rd.cy,
+            px: rd.px, py: rd.py,
+            lx: rd.lx, ly: rd.ly,
+            color: rd.color,
+            fontSize: 12
+          }, zLive);
+        }
+        if (state.dimAngleDraft) {
+          const ad = state.dimAngleDraft;
+          ctx.save();
+          ctx.fillStyle = ad.color;
+          ctx.strokeStyle = ad.color;
+          ctx.lineWidth = 1.5 / zLive;
+          ctx.beginPath();
+          ctx.arc(ad.vx, ad.vy, 5 / zLive, 0, Math.PI * 2);
+          ctx.fill();
+          if (ad.step === 1 && ad.curPt) {
+            ctx.setLineDash([4 / zLive, 3 / zLive]);
+            ctx.beginPath();
+            ctx.moveTo(ad.vx, ad.vy);
+            ctx.lineTo(ad.curPt.x, ad.curPt.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          } else if (ad.step === 2) {
+            ctx.setLineDash([4 / zLive, 3 / zLive]);
+            ctx.beginPath();
+            ctx.moveTo(ad.vx, ad.vy);
+            ctx.lineTo(ad.p1x, ad.p1y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            if (ad.curPt) {
+              const r = Math.max(24, Math.min(64, Math.hypot(ad.p1x - ad.vx, ad.p1y - ad.vy) * 0.45));
+              drawDimObject(ctx, {
+                kind: 'angle',
+                vx: ad.vx, vy: ad.vy,
+                p1x: ad.p1x, p1y: ad.p1y,
+                p2x: ad.curPt.x, p2y: ad.curPt.y,
+                r,
+                color: ad.color,
+                fontSize: 12
+              }, zLive);
+            }
+          } else if (ad.step === 3) {
+            drawDimObject(ctx, {
+              kind: 'angle',
+              vx: ad.vx, vy: ad.vy,
+              p1x: ad.p1x, p1y: ad.p1y,
+              p2x: ad.p2x, p2y: ad.p2y,
+              r: ad.r ?? 44,
+              reflex: !!ad.reflex,
+              color: ad.color,
+              fontSize: 12
+            }, zLive);
+          }
+          ctx.restore();
+        }
+        if (!skipGeoInstruments) drawGeometryInstruments(ctx, isInfinite);
+
+        // Node / Endpoint Edit handles & box-selection overlay
+        if (state.tool === 'node-edit') {
+          const activeL = getActiveLayer(page);
+          const zN = isInfinite ? state.zoom : 1;
+          if (activeL && activeL.visible !== false && activeL.strokes) {
+            const rN = 4.6 / zN;
+            ctx.save();
+            for (const st of activeL.strokes) {
+              const nodes = getStrokeEditableNodes(st);
+              for (const n of nodes) {
+                const isCurveHandle = (n.mode === 'move-curve');
+                const isSelectedNode = state.selectedNodesPageIdx === pageIdx && state.selectedNodes.some(sn => sn.strokeId === st.id && sn.idx === n.idx);
+                ctx.beginPath();
+                ctx.arc(n.x, n.y, isSelectedNode ? rN * 1.4 : rN, 0, Math.PI * 2);
+                ctx.fillStyle = isSelectedNode ? '#f59e0b' : (isCurveHandle ? '#e0f2fe' : '#ffffff');
+                ctx.fill();
+                ctx.lineWidth = (isSelectedNode ? 2.2 : 1.7) / zN;
+                ctx.strokeStyle = isSelectedNode ? '#ffffff' : (isCurveHandle ? '#a855f7' : '#38bdf8');
+                ctx.stroke();
+              }
+            }
+            ctx.restore();
+          }
+          if (activePointer && activePointer.mode === 'node-edit' && activePointer.pageIdx === pageIdx && activePointer.activeExtGuide) {
+            const g = activePointer.activeExtGuide;
+            const extPad = 48 / zN;
+            const dirSign = ((g.tx - g.fx) * g.ux + (g.ty - g.fy) * g.uy) >= 0 ? 1 : -1;
+            const endX = g.tx + g.ux * extPad * dirSign;
+            const endY = g.ty + g.uy * extPad * dirSign;
+            ctx.save();
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 1.6 / zN;
+            ctx.setLineDash([6 / zN, 4 / zN]);
+            ctx.beginPath();
+            ctx.moveTo(g.fx, g.fy);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#10b981';
+            ctx.beginPath();
+            ctx.arc(g.tx, g.ty, 4.5 / zN, 0, Math.PI * 2);
+            ctx.fill();
+            const deg = Math.round((Math.atan2(-g.uy, g.ux) * 180) / Math.PI);
+            const label = `EXT ${deg}°`;
+            ctx.font = `600 ${Math.round(10.5 / zN)}px ui-monospace, monospace`;
+            const tw = ctx.measureText(label).width;
+            const pw = tw + 10 / zN, ph = 18 / zN;
+            const lx = g.tx + 12 / zN, ly = g.ty - 22 / zN;
+            ctx.fillStyle = 'rgba(13, 16, 22, 0.88)';
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 1 / zN;
+            ctx.beginPath();
+            ctx.roundRect(lx, ly, pw, ph, 4 / zN);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#34d399';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, lx + pw / 2, ly + ph / 2 + 0.5 / zN);
+            ctx.restore();
+          }
+          if (activePointer && activePointer.mode === 'node-box-select' && activePointer.pageIdx === pageIdx) {
+            const bx = Math.min(activePointer.startX, activePointer.curX);
+            const by = Math.min(activePointer.startY, activePointer.curY);
+            const bw = Math.abs(activePointer.curX - activePointer.startX);
+            const bh = Math.abs(activePointer.curY - activePointer.startY);
+            ctx.save();
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.14)';
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 1.5 / zN;
+            ctx.setLineDash([5 / zN, 3 / zN]);
+            ctx.fillRect(bx, by, bw, bh);
+            ctx.strokeRect(bx, by, bw, bh);
+            ctx.restore();
+          }
+        }
+
+        // AutoCAD Quick Trim hover preview highlight
+        if (state.tool === 'trim' && state.trimPreview && state.trimPreview.pageIdx === pageIdx && state.trimPreview.points?.length > 1) {
+          const zT = isInfinite ? state.zoom : 1;
+          const tp = state.trimPreview.points;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.9)';
+          ctx.lineWidth = Math.max(3, 4 / zT);
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.setLineDash([6 / zT, 4 / zT]);
+          ctx.beginPath();
+          ctx.moveTo(tp[0].x, tp[0].y);
+          for (let i = 1; i < tp.length; i++) ctx.lineTo(tp[i].x, tp[i].y);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function renderPageContent(ctx, note, page, logicalW, logicalH, isInfinite = false, pageIdx = 0, forExport = false, skipGeoInstruments = false, dirtyRect = null, skipOverlays = false) {
         ctx.save();
         ctx.imageSmoothingEnabled = true;
         // Background
         if (isInfinite) {
           const themeVars = (THEMES[state.theme] || THEMES.midnight).vars;
-          ctx.fillStyle = themeVars['--canvas-bg'];
-          ctx.fillRect(0, 0, logicalW, logicalH);
           ctx.translate(state.panX, state.panY);
           ctx.scale(state.zoom, state.zoom);
+          if (dirtyRect) {
+            ctx.beginPath();
+            ctx.rect(dirtyRect.x0, dirtyRect.y0, dirtyRect.x1 - dirtyRect.x0, dirtyRect.y1 - dirtyRect.y0);
+            ctx.clip();
+            ctx.fillStyle = themeVars['--canvas-bg'];
+            ctx.fillRect(dirtyRect.x0, dirtyRect.y0, dirtyRect.x1 - dirtyRect.x0, dirtyRect.y1 - dirtyRect.y0);
+          } else {
+            ctx.fillStyle = themeVars['--canvas-bg'];
+            ctx.fillRect(-state.panX / state.zoom, -state.panY / state.zoom, logicalW / state.zoom, logicalH / state.zoom);
+          }
 
-          // Subtle infinite dot grid (adaptive spacing when zoomed far out to prevent lag)
+          // Subtle infinite dot grid (adaptive spacing when zoomed far out; clipped to dirtyRect when erasing)
           let gridStep = 36;
           while (gridStep * state.zoom < 14) gridStep *= 2;
           const dotSize = Math.max(1.5, 1.5 / Math.min(1, state.zoom));
           const halfDot = dotSize / 2;
-          const startX = Math.floor((-state.panX / state.zoom) / gridStep) * gridStep;
-          const startY = Math.floor((-state.panY / state.zoom) / gridStep) * gridStep;
-          const endX = startX + logicalW / state.zoom + gridStep * 2;
-          const endY = startY + logicalH / state.zoom + gridStep * 2;
+          const gMinX = dirtyRect ? dirtyRect.x0 : -state.panX / state.zoom;
+          const gMinY = dirtyRect ? dirtyRect.y0 : -state.panY / state.zoom;
+          const gMaxX = dirtyRect ? dirtyRect.x1 : gMinX + logicalW / state.zoom;
+          const gMaxY = dirtyRect ? dirtyRect.y1 : gMinY + logicalH / state.zoom;
+          const startX = Math.floor(gMinX / gridStep) * gridStep;
+          const startY = Math.floor(gMinY / gridStep) * gridStep;
+          const endX = gMaxX + gridStep;
+          const endY = gMaxY + gridStep;
           ctx.fillStyle = themeVars['--grid-dot'];
           ctx.beginPath();
           for (let gx = startX; gx < endX; gx += gridStep) {
@@ -8800,8 +9072,16 @@
             ctx.restore();
           }
         } else {
-          ctx.fillStyle = note.pageConfig?.bg || '#161a23';
-          ctx.fillRect(0, 0, logicalW, logicalH);
+          if (dirtyRect) {
+            ctx.beginPath();
+            ctx.rect(dirtyRect.x0, dirtyRect.y0, dirtyRect.x1 - dirtyRect.x0, dirtyRect.y1 - dirtyRect.y0);
+            ctx.clip();
+            ctx.fillStyle = note.pageConfig?.bg || '#161a23';
+            ctx.fillRect(dirtyRect.x0, dirtyRect.y0, dirtyRect.x1 - dirtyRect.x0, dirtyRect.y1 - dirtyRect.y0);
+          } else {
+            ctx.fillStyle = note.pageConfig?.bg || '#161a23';
+            ctx.fillRect(0, 0, logicalW, logicalH);
+          }
 
           // Per-page PDF background or repeated PDF/Image Template
           const bgSrc = page.bgDataUrl || note.pageConfig?.templateDataUrl;
@@ -8816,17 +9096,48 @@
         ensurePageLayers(page);
         const layer = page.layers[0];
         if (layer) {
-          const sortedObjs = getSortedLayerObjects(layer);
-          const vMinX = isInfinite ? -state.panX / state.zoom - 40 : -Infinity;
-          const vMinY = isInfinite ? -state.panY / state.zoom - 40 : -Infinity;
-          const vMaxX = isInfinite ? (logicalW - state.panX) / state.zoom + 40 : Infinity;
-          const vMaxY = isInfinite ? (logicalH - state.panY) / state.zoom + 40 : Infinity;
+          const rawSortedObjs = getSortedLayerObjects(layer);
+          let sortedObjs = rawSortedObjs;
+          // Render highlighters over images beneath them, and under strokes & geometry components
+          const hasHighlighter = rawSortedObjs.some(e => e.kind === 'stroke' && e.obj.isHighlighter);
+          if (hasHighlighter) {
+            const nonHL = [];
+            const hls = [];
+            for (const entry of rawSortedObjs) {
+              if (entry.kind === 'stroke' && entry.obj.isHighlighter) hls.push(entry);
+              else nonHL.push(entry);
+            }
+            // Group highlighters by the highest image index below their z (or -1 = very bottom)
+            const buckets = new Map();
+            for (const h of hls) {
+              let imgPos = -1;
+              for (let i = 0; i < nonHL.length; i++) {
+                if (nonHL[i].kind === 'image' && nonHL[i].z < h.z) {
+                  imgPos = i;
+                }
+              }
+              if (!buckets.has(imgPos)) buckets.set(imgPos, []);
+              buckets.get(imgPos).push(h);
+            }
+            const reordered = [];
+            if (buckets.has(-1)) reordered.push(...buckets.get(-1));
+            for (let i = 0; i < nonHL.length; i++) {
+              reordered.push(nonHL[i]);
+              if (buckets.has(i)) reordered.push(...buckets.get(i));
+            }
+            sortedObjs = reordered;
+          }
+          const vMinX = dirtyRect ? dirtyRect.x0 - 4 : (isInfinite ? -state.panX / state.zoom - 40 : -Infinity);
+          const vMinY = dirtyRect ? dirtyRect.y0 - 4 : (isInfinite ? -state.panY / state.zoom - 40 : -Infinity);
+          const vMaxX = dirtyRect ? dirtyRect.x1 + 4 : (isInfinite ? (logicalW - state.panX) / state.zoom + 40 : Infinity);
+          const vMaxY = dirtyRect ? dirtyRect.y1 + 4 : (isInfinite ? (logicalH - state.panY) / state.zoom + 40 : Infinity);
           const zRender = isInfinite ? state.zoom : 1;
 
           for (const entry of sortedObjs) {
             const { kind, obj } = entry;
             if (selDragSkipSet && selDragSkipSet.has(obj.id)) continue;
             if (kind === 'image') {
+              if (dirtyRect && !obj.rotation && (obj.x + obj.w < vMinX || obj.x > vMaxX || obj.y + obj.h < vMinY || obj.y > vMaxY)) continue;
               const im = getCachedImage(obj.src);
               ctx.save();
               if (obj.rotation) {
@@ -8897,6 +9208,7 @@
                 ctx.restore();
               }
             } else if (kind === 'eq') {
+              if (dirtyRect && !obj.rotation && (obj.x + obj.w < vMinX || obj.x > vMaxX || obj.y + obj.h < vMinY || obj.y > vMaxY)) continue;
               const im = getCachedImage(obj.svgDataUrl);
               if (im && im.complete && im.naturalWidth > 0) {
                 ctx.save();
@@ -8930,6 +9242,7 @@
                 ctx.restore();
               }
             } else if (kind === 'fill') {
+              if (dirtyRect && !obj.rotation && (obj.x + obj.w < vMinX || obj.x > vMaxX || obj.y + obj.h < vMinY || obj.y > vMaxY)) continue;
               ctx.save();
               if (obj.rotation) {
                 const fcx = obj.x + obj.w / 2, fcy = obj.y + obj.h / 2;
@@ -8940,7 +9253,7 @@
               drawFillObject(ctx, obj);
               ctx.restore();
             } else if (kind === 'stroke') {
-              if (isInfinite) {
+              if (isInfinite || dirtyRect) {
                 if (!obj._bbox && obj.points.length > 0) {
                   let sx0 = Infinity, sy0 = Infinity, sx1 = -Infinity, sy1 = -Infinity;
                   for (const pt of obj.points) {
@@ -9128,206 +9441,8 @@
           }
         }
 
-        if (!forExport && (isInfinite || pageIdx === state.activePageIndex)) {
-          const zLive = isInfinite ? state.zoom : 1;
-          if (state.dimDraft) {
-            drawDimObject(ctx, state.dimDraft, zLive);
-          }
-          if (state.dimLengthDraft) {
-            const ld = state.dimLengthDraft;
-            ctx.save();
-            ctx.fillStyle = ld.color;
-            ctx.strokeStyle = ld.color;
-            ctx.lineWidth = 1.2 / zLive;
-            ctx.beginPath();
-            ctx.arc(ld.x1, ld.y1, 4.5 / zLive, 0, Math.PI * 2);
-            ctx.fill();
-            if (ld.step === 1 && ld.curPt) {
-              ctx.setLineDash([4 / zLive, 3 / zLive]);
-              ctx.beginPath();
-              ctx.moveTo(ld.x1, ld.y1);
-              ctx.lineTo(ld.curPt.x, ld.curPt.y);
-              ctx.stroke();
-              ctx.setLineDash([]);
-              drawDimObject(ctx, {
-                kind: 'length',
-                x1: ld.x1, y1: ld.y1,
-                x2: ld.curPt.x, y2: ld.curPt.y,
-                offset: 28,
-                color: ld.color,
-                fontSize: 12
-              }, zLive);
-            } else if (ld.step === 2) {
-              drawDimObject(ctx, {
-                kind: 'length',
-                x1: ld.x1, y1: ld.y1,
-                x2: ld.x2, y2: ld.y2,
-                offset: ld.offset ?? 28,
-                color: ld.color,
-                fontSize: 12
-              }, zLive);
-            }
-            ctx.restore();
-          }
-          if (state.dimRadiusDraft) {
-            const rd = state.dimRadiusDraft;
-            drawDimObject(ctx, {
-              kind: 'radius',
-              cx: rd.cx, cy: rd.cy,
-              px: rd.px, py: rd.py,
-              lx: rd.lx, ly: rd.ly,
-              color: rd.color,
-              fontSize: 12
-            }, zLive);
-          }
-          if (state.dimAngleDraft) {
-            const ad = state.dimAngleDraft;
-            ctx.save();
-            ctx.fillStyle = ad.color;
-            ctx.strokeStyle = ad.color;
-            ctx.lineWidth = 1.5 / zLive;
-            ctx.beginPath();
-            ctx.arc(ad.vx, ad.vy, 5 / zLive, 0, Math.PI * 2);
-            ctx.fill();
-            if (ad.step === 1 && ad.curPt) {
-              ctx.setLineDash([4 / zLive, 3 / zLive]);
-              ctx.beginPath();
-              ctx.moveTo(ad.vx, ad.vy);
-              ctx.lineTo(ad.curPt.x, ad.curPt.y);
-              ctx.stroke();
-              ctx.setLineDash([]);
-            } else if (ad.step === 2) {
-              ctx.setLineDash([4 / zLive, 3 / zLive]);
-              ctx.beginPath();
-              ctx.moveTo(ad.vx, ad.vy);
-              ctx.lineTo(ad.p1x, ad.p1y);
-              ctx.stroke();
-              ctx.setLineDash([]);
-              if (ad.curPt) {
-                const r = Math.max(24, Math.min(64, Math.hypot(ad.p1x - ad.vx, ad.p1y - ad.vy) * 0.45));
-                drawDimObject(ctx, {
-                  kind: 'angle',
-                  vx: ad.vx, vy: ad.vy,
-                  p1x: ad.p1x, p1y: ad.p1y,
-                  p2x: ad.curPt.x, p2y: ad.curPt.y,
-                  r,
-                  color: ad.color,
-                  fontSize: 12
-                }, zLive);
-              }
-            } else if (ad.step === 3) {
-              drawDimObject(ctx, {
-                kind: 'angle',
-                vx: ad.vx, vy: ad.vy,
-                p1x: ad.p1x, p1y: ad.p1y,
-                p2x: ad.p2x, p2y: ad.p2y,
-                r: ad.r ?? 44,
-                reflex: !!ad.reflex,
-                color: ad.color,
-                fontSize: 12
-              }, zLive);
-            }
-            ctx.restore();
-          }
-          if (!skipGeoInstruments) drawGeometryInstruments(ctx, isInfinite);
-
-          // Node / Endpoint Edit handles & box-selection overlay
-          if (state.tool === 'node-edit') {
-            const activeL = getActiveLayer(page);
-            const zN = isInfinite ? state.zoom : 1;
-            if (activeL && activeL.visible !== false && activeL.strokes) {
-              const rN = 4.6 / zN;
-              ctx.save();
-              for (const st of activeL.strokes) {
-                const nodes = getStrokeEditableNodes(st);
-                for (const n of nodes) {
-                  const isCurveHandle = (n.mode === 'move-curve');
-                  const isSelectedNode = state.selectedNodesPageIdx === pageIdx && state.selectedNodes.some(sn => sn.strokeId === st.id && sn.idx === n.idx);
-                  ctx.beginPath();
-                  ctx.arc(n.x, n.y, isSelectedNode ? rN * 1.4 : rN, 0, Math.PI * 2);
-                  ctx.fillStyle = isSelectedNode ? '#f59e0b' : (isCurveHandle ? '#e0f2fe' : '#ffffff');
-                  ctx.fill();
-                  ctx.lineWidth = (isSelectedNode ? 2.2 : 1.7) / zN;
-                  ctx.strokeStyle = isSelectedNode ? '#ffffff' : (isCurveHandle ? '#a855f7' : '#38bdf8');
-                  ctx.stroke();
-                }
-              }
-              ctx.restore();
-            }
-            if (activePointer && activePointer.mode === 'node-edit' && activePointer.pageIdx === pageIdx && activePointer.activeExtGuide) {
-              const g = activePointer.activeExtGuide;
-              const extPad = 48 / zN;
-              const dirSign = ((g.tx - g.fx) * g.ux + (g.ty - g.fy) * g.uy) >= 0 ? 1 : -1;
-              const endX = g.tx + g.ux * extPad * dirSign;
-              const endY = g.ty + g.uy * extPad * dirSign;
-              ctx.save();
-              ctx.strokeStyle = '#10b981';
-              ctx.lineWidth = 1.6 / zN;
-              ctx.setLineDash([6 / zN, 4 / zN]);
-              ctx.beginPath();
-              ctx.moveTo(g.fx, g.fy);
-              ctx.lineTo(endX, endY);
-              ctx.stroke();
-              ctx.setLineDash([]);
-              // Extension snap indicator dot
-              ctx.fillStyle = '#10b981';
-              ctx.beginPath();
-              ctx.arc(g.tx, g.ty, 4.5 / zN, 0, Math.PI * 2);
-              ctx.fill();
-              // Compact angle readout pill near endpoint
-              const deg = Math.round((Math.atan2(-g.uy, g.ux) * 180) / Math.PI);
-              const label = `EXT ${deg}°`;
-              ctx.font = `600 ${Math.round(10.5 / zN)}px ui-monospace, monospace`;
-              const tw = ctx.measureText(label).width;
-              const pw = tw + 10 / zN, ph = 18 / zN;
-              const lx = g.tx + 12 / zN, ly = g.ty - 22 / zN;
-              ctx.fillStyle = 'rgba(13, 16, 22, 0.88)';
-              ctx.strokeStyle = '#10b981';
-              ctx.lineWidth = 1 / zN;
-              ctx.beginPath();
-              ctx.roundRect(lx, ly, pw, ph, 4 / zN);
-              ctx.fill();
-              ctx.stroke();
-              ctx.fillStyle = '#34d399';
-              ctx.textAlign = 'center';
-              ctx.textBaseline = 'middle';
-              ctx.fillText(label, lx + pw / 2, ly + ph / 2 + 0.5 / zN);
-              ctx.restore();
-            }
-            if (activePointer && activePointer.mode === 'node-box-select' && activePointer.pageIdx === pageIdx) {
-              const bx = Math.min(activePointer.startX, activePointer.curX);
-              const by = Math.min(activePointer.startY, activePointer.curY);
-              const bw = Math.abs(activePointer.curX - activePointer.startX);
-              const bh = Math.abs(activePointer.curY - activePointer.startY);
-              ctx.save();
-              ctx.fillStyle = 'rgba(245, 158, 11, 0.14)';
-              ctx.strokeStyle = '#f59e0b';
-              ctx.lineWidth = 1.5 / zN;
-              ctx.setLineDash([5 / zN, 3 / zN]);
-              ctx.fillRect(bx, by, bw, bh);
-              ctx.strokeRect(bx, by, bw, bh);
-              ctx.restore();
-            }
-          }
-
-          // AutoCAD Quick Trim hover preview highlight
-          if (state.tool === 'trim' && state.trimPreview && state.trimPreview.pageIdx === pageIdx && state.trimPreview.points?.length > 1) {
-            const zT = isInfinite ? state.zoom : 1;
-            const tp = state.trimPreview.points;
-            ctx.save();
-            ctx.strokeStyle = 'rgba(239, 68, 68, 0.9)';
-            ctx.lineWidth = Math.max(3, 4 / zT);
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.setLineDash([6 / zT, 4 / zT]);
-            ctx.beginPath();
-            ctx.moveTo(tp[0].x, tp[0].y);
-            for (let i = 1; i < tp.length; i++) ctx.lineTo(tp[i].x, tp[i].y);
-            ctx.stroke();
-            ctx.restore();
-          }
-
-
+        if (!forExport && !skipOverlays && (isInfinite || pageIdx === state.activePageIndex)) {
+          drawLiveOverlays(ctx, page, isInfinite, pageIdx, skipGeoInstruments);
         }
 
         ctx.restore();
@@ -9349,8 +9464,72 @@
       }
 
       const liveCacheCanvas = document.createElement('canvas');
+      const overlayCacheCanvas = document.createElement('canvas');
+      let overlayCacheValid = false;
+      let overlayCacheKey = '';
+      let overlayRafId = null;
+      let pendingOverlayDraw = null;
       let selDragSkipSet = null;
       let selMoveRaf = null;
+
+      function invalidateOverlayCache() {
+        overlayCacheValid = false;
+      }
+
+      function renderFastOverlay(pageIdx, extraDrawFn = null) {
+        const note = getActiveNote();
+        if (!note) return;
+        const isInfinite = note.mode === 'infinite';
+        const page = isInfinite ? note.pages[0] : note.pages[pageIdx];
+        const canvas = isInfinite
+          ? el.infiniteCanvas
+          : el.pageScrollArea.querySelector(`canvas.draw-canvas[data-page-index="${pageIdx}"]`);
+        if (!canvas || !page || canvas.width < 1 || canvas.height < 1) return;
+        const dpr = window.devicePixelRatio || 1;
+        const key = `${note.id}|${pageIdx}|${canvas.width}x${canvas.height}|${state.panX.toFixed(1)},${state.panY.toFixed(1)}|${state.zoom.toFixed(4)}|${state.theme}|${state.tool === 'node-edit'}`;
+
+        if (!overlayCacheValid || overlayCacheKey !== key) {
+          overlayCacheCanvas.width = canvas.width;
+          overlayCacheCanvas.height = canvas.height;
+          const octx = overlayCacheCanvas.getContext('2d');
+          if (isInfinite) {
+            octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            renderPageContent(octx, note, page, canvas.width / dpr, canvas.height / dpr, true, 0, false, true, null, true);
+          } else {
+            const cfg = note.pageConfig;
+            const pw = page.w || cfg.w;
+            const ph = page.h || cfg.h;
+            octx.setTransform(canvas.width / pw, 0, 0, canvas.height / ph, 0, 0);
+            renderPageContent(octx, note, page, pw, ph, false, pageIdx, false, true, null, true);
+          }
+          overlayCacheKey = key;
+          overlayCacheValid = true;
+        }
+
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(overlayCacheCanvas, 0, 0);
+        if (isInfinite) {
+          ctx.setTransform(dpr * state.zoom, 0, 0, dpr * state.zoom, state.panX * dpr, state.panY * dpr);
+        } else {
+          const lw = parseFloat(canvas.dataset.logicalW);
+          const lh = parseFloat(canvas.dataset.logicalH);
+          ctx.setTransform(lw > 0 ? canvas.width / lw : dpr * state.zoom, 0, 0, lh > 0 ? canvas.height / lh : dpr * state.zoom, 0, 0);
+        }
+        drawLiveOverlays(ctx, page, isInfinite, pageIdx, false);
+        if (extraDrawFn) extraDrawFn(ctx, isInfinite, isInfinite ? state.zoom : 1);
+      }
+
+      function scheduleFastOverlay(pageIdx, extraDrawFn = null) {
+        pendingOverlayDraw = { pageIdx, extraDrawFn };
+        if (overlayRafId !== null) return;
+        overlayRafId = requestAnimationFrame(() => {
+          overlayRafId = null;
+          const job = pendingOverlayDraw;
+          pendingOverlayDraw = null;
+          if (job) renderFastOverlay(job.pageIdx, job.extraDrawFn);
+        });
+      }
 
       function snapshotCanvasToLiveCache(canvas) {
         liveCacheCanvas.width = canvas.width;
@@ -9378,7 +9557,7 @@
         drawStroke(ctx, stroke, skipCache);
       }
 
-      function renderBasePageToLiveCache(pageIdx, skipGeoInstruments = true) {
+      function renderBasePageToLiveCache(pageIdx, skipGeoInstruments = true, skipOverlays = false) {
         const note = getActiveNote();
         if (!note) return;
         const dpr = window.devicePixelRatio || 1;
@@ -9388,7 +9567,7 @@
           liveCacheCanvas.height = canvas.height;
           const cctx = liveCacheCanvas.getContext('2d');
           cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          renderPageContent(cctx, note, note.pages[0], canvas.width / dpr, canvas.height / dpr, true, 0, false, skipGeoInstruments);
+          renderPageContent(cctx, note, note.pages[0], canvas.width / dpr, canvas.height / dpr, true, 0, false, skipGeoInstruments, null, skipOverlays);
         } else {
           const canvas = el.pageScrollArea.querySelector(`canvas.draw-canvas[data-page-index="${pageIdx}"]`);
           const page = note.pages[pageIdx];
@@ -9400,8 +9579,58 @@
           liveCacheCanvas.height = canvas.height;
           const cctx = liveCacheCanvas.getContext('2d');
           cctx.setTransform(canvas.width / pw, 0, 0, canvas.height / ph, 0, 0);
-          renderPageContent(cctx, note, page, pw, ph, false, pageIdx, false, skipGeoInstruments);
+          renderPageContent(cctx, note, page, pw, ph, false, pageIdx, false, skipGeoInstruments, null, skipOverlays);
         }
+      }
+
+      function buildSelDragCache(ap) {
+        if (!ap || ap.hasMoveCache) return;
+        const mvIds = new Set();
+        const mvEntries = [];
+        (ap.origStrokes || []).forEach(o => { mvIds.add(o.ref.id); mvEntries.push({ kind: 'stroke', obj: o.ref, z: o.ref.z || 0 }); });
+        (ap.origTexts || []).forEach(o => { mvIds.add(o.ref.id); mvEntries.push({ kind: 'text', obj: o.ref, z: o.ref.z || 0 }); });
+        (ap.origEqs || []).forEach(o => { mvIds.add(o.ref.id); mvEntries.push({ kind: 'eq', obj: o.ref, z: o.ref.z || 0 }); });
+        (ap.origFills || []).forEach(o => { mvIds.add(o.ref.id); mvEntries.push({ kind: 'fill', obj: o.ref, z: o.ref.z || 0 }); });
+        (ap.origImgs || []).forEach(o => { mvIds.add(o.ref.id); mvEntries.push({ kind: 'image', obj: o.ref, z: o.ref.z || 0 }); });
+        (ap.origDims || []).forEach(o => { mvIds.add(o.ref.id); mvEntries.push({ kind: 'dim', obj: o.ref, z: o.ref.z || 0 }); });
+        mvEntries.sort((a, b) => (a.z || 0) - (b.z || 0));
+        ap.movingEntries = mvEntries;
+        ap.hasMoveCache = true;
+        selDragSkipSet = mvIds;
+        try {
+          renderBasePageToLiveCache(ap.pageIdx, false);
+        } finally {
+          selDragSkipSet = null;
+        }
+      }
+
+      function renderNodeEditFromCache(pageIdx, editStrokes) {
+        const note = getActiveNote();
+        if (!note) return;
+        const isInfinite = note.mode === 'infinite';
+        const page = isInfinite ? note.pages[0] : note.pages[pageIdx];
+        const canvas = isInfinite
+          ? el.infiniteCanvas
+          : el.pageScrollArea.querySelector(`canvas.draw-canvas[data-page-index="${pageIdx}"]`);
+        if (!canvas || !page) return;
+        const dpr = window.devicePixelRatio || 1;
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(liveCacheCanvas, 0, 0);
+        if (isInfinite) {
+          ctx.setTransform(dpr * state.zoom, 0, 0, dpr * state.zoom, state.panX * dpr, state.panY * dpr);
+        } else {
+          const lw = parseFloat(canvas.dataset.logicalW);
+          const lh = parseFloat(canvas.dataset.logicalH);
+          const sx = lw > 0 ? canvas.width / lw : dpr * state.zoom;
+          const sy = lh > 0 ? canvas.height / lh : dpr * state.zoom;
+          ctx.setTransform(sx, 0, 0, sy, 0, 0);
+        }
+        ctx.imageSmoothingEnabled = true;
+        for (let i = 0; i < editStrokes.length; i++) {
+          drawStroke(ctx, editStrokes[i], true);
+        }
+        drawLiveOverlays(ctx, page, isInfinite, pageIdx, false);
       }
 
       function renderSelMoveFromCache(pageIdx, movingEntries) {
@@ -9516,7 +9745,32 @@
         drawGeometryInstruments(ctx, isInfinite);
       }
 
+      function renderDirtyRegion(pageIdx, dirtyRect) {
+        invalidateOverlayCache();
+        const note = getActiveNote();
+        if (!note || !dirtyRect) return;
+        const dpr = window.devicePixelRatio || 1;
+        if (note.mode === 'infinite') {
+          navCacheValid = false;
+          const canvas = el.infiniteCanvas;
+          const ctx = canvas.getContext('2d');
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          renderPageContent(ctx, note, note.pages[0], canvas.width / dpr, canvas.height / dpr, true, 0, false, false, dirtyRect);
+        } else {
+          const canvas = el.pageScrollArea.querySelector(`canvas.draw-canvas[data-page-index="${pageIdx}"]`);
+          const page = note.pages[pageIdx];
+          if (!canvas || !page) return;
+          const cfg = note.pageConfig;
+          const pw = page.w || cfg.w;
+          const ph = page.h || cfg.h;
+          const ctx = canvas.getContext('2d');
+          ctx.setTransform(canvas.width / pw, 0, 0, canvas.height / ph, 0, 0);
+          renderPageContent(ctx, note, page, pw, ph, false, pageIdx, false, false, dirtyRect);
+        }
+      }
+
       function renderSinglePage(pageIdx, cachedCanvas = null) {
+        invalidateOverlayCache();
         const note = getActiveNote();
         if (!note) return;
         const dpr = window.devicePixelRatio || 1;
@@ -10466,16 +10720,17 @@
           if (state.tool === 'eraser') {
             pushUndoSnapshot();
             const radius = state.eraserRadius / (isInfinite ? state.zoom : 1);
-            const changed = eraseAtSegment(page, pt.x, pt.y, pt.x, pt.y, radius, state.eraserMode);
+            const dirty = eraseAtSegment(page, pt.x, pt.y, pt.x, pt.y, radius, state.eraserMode);
             activePointer = {
               id: e.pointerId,
               mode: 'erase',
               pageIdx,
               lastX: pt.x,
               lastY: pt.y,
-              didChange: changed
+              didChange: !!dirty,
+              dirtyRect: null
             };
-            if (changed) renderActiveView();
+            if (dirty) renderDirtyRegion(pageIdx, dirty);
             return;
           }
 
@@ -10867,7 +11122,7 @@
               const nextPrev = res ? { pageIdx: pgIdx, points: res.previewPts } : null;
               const hadPrev = !!state.trimPreview;
               state.trimPreview = nextPrev;
-              if (hadPrev || nextPrev) renderSinglePage(pgIdx);
+              if (hadPrev || nextPrev) scheduleFastOverlay(pgIdx);
             }
             return;
           }
@@ -10894,7 +11149,7 @@
               const zH = isInf ? state.zoom : 1;
               if (!geoSnapCache || geoSnapCache._page !== pg) geoSnapCache = getGeoSnapCandidates(pg);
               snapGeoPoint(p, pg, zH);
-              renderSinglePage(pgIdx);
+              scheduleFastOverlay(pgIdx);
             }
             return;
           }
@@ -10927,7 +11182,7 @@
                   const nx = -dy / len, ny = dx / len;
                   ld.offset = (p.x - ld.x1) * nx + (p.y - ld.y1) * ny;
                 }
-                renderSinglePage(pgIdx);
+                scheduleFastOverlay(pgIdx);
                 return;
               }
               if (state.tool === 'dim-radius' && state.dimRadiusDraft && state.dimRadiusDraft.pageIdx === pgIdx) {
@@ -10944,7 +11199,7 @@
                   rd.px = sPt.x;
                   rd.py = sPt.y;
                 }
-                renderSinglePage(pgIdx);
+                scheduleFastOverlay(pgIdx);
                 return;
               }
               if (state.tool === 'dim-angle' && state.dimAngleDraft && state.dimAngleDraft.pageIdx === pgIdx) {
@@ -10966,13 +11221,13 @@
                   const inMinor = diff >= 0 ? (dCur >= 0 && dCur <= diff) : (dCur <= 0 && dCur >= diff);
                   ad.reflex = !inMinor;
                 }
-                renderSinglePage(pgIdx);
+                scheduleFastOverlay(pgIdx);
                 return;
               }
 
               // Hover snap preview before first click on any dim tool
               snapGeoPoint(p, pg, zH);
-              renderSinglePage(pgIdx);
+              scheduleFastOverlay(pgIdx);
               return;
             }
           }
@@ -11007,7 +11262,7 @@
             const pt = getCanvasPoint(canvas, e, isInfinite);
             activePointer.curX = pt.x;
             activePointer.curY = pt.y;
-            renderSinglePage(activePointer.pageIdx);
+            scheduleFastOverlay(activePointer.pageIdx);
             return;
           }
 
@@ -11018,6 +11273,27 @@
               }
               activePointer.dragging = true;
               pushUndoSnapshot();
+              const editIds = new Set();
+              const editList = [];
+              const addEdit = (st) => {
+                if (st && !editIds.has(st.id)) {
+                  editIds.add(st.id);
+                  editList.push(st);
+                }
+              };
+              (activePointer.curveItems || []).forEach(c => addEdit(c.stroke));
+              (activePointer.arrowItems || []).forEach(a => addEdit(a.stroke));
+              (activePointer.vertexItems || []).forEach(v => addEdit(v.stroke));
+              activePointer.editStrokes = editList;
+              activePointer.hasNodeCache = editList.length > 0;
+              if (activePointer.hasNodeCache) {
+                selDragSkipSet = editIds;
+                try {
+                  renderBasePageToLiveCache(activePointer.pageIdx, false, true);
+                } finally {
+                  selDragSkipSet = null;
+                }
+              }
             }
             const pt = getCanvasPoint(canvas, e, isInfinite);
             const z = isInfinite ? state.zoom : 1;
@@ -11108,7 +11384,19 @@
               st._bbox = null;
             }
             if (Math.hypot(dx, dy) > 0.1) activePointer.didMove = true;
-            renderSinglePage(activePointer.pageIdx);
+            if (!activePointer.nodeRaf) {
+              const pgIdx = activePointer.pageIdx;
+              activePointer.nodeRaf = requestAnimationFrame(() => {
+                const ap = activePointer;
+                if (!ap) return;
+                ap.nodeRaf = null;
+                if (ap.hasNodeCache) {
+                  renderNodeEditFromCache(pgIdx, ap.editStrokes);
+                } else {
+                  renderSinglePage(pgIdx);
+                }
+              });
+            }
             return;
           }
 
@@ -11118,7 +11406,14 @@
             const activeL = getActiveLayer(page);
             if (applyTrimAtPoint(page, activeL, pt, 14 / z)) {
               activePointer.didChange = true;
-              renderSinglePage(activePointer.pageIdx);
+              invalidateOverlayCache();
+              if (!activePointer.trimRaf) {
+                const pgIdx = activePointer.pageIdx;
+                activePointer.trimRaf = requestAnimationFrame(() => {
+                  if (activePointer) activePointer.trimRaf = null;
+                  renderSinglePage(pgIdx);
+                });
+              }
             }
             return;
           }
@@ -11190,11 +11485,34 @@
           }
 
           if (activePointer.mode === 'erase') {
+            if ((e.pointerType === 'pen' || e.pointerType === 'mouse') && e.buttons === 0) {
+              endPointer(e);
+              return;
+            }
             const pt = getCanvasPoint(canvas, e, isInfinite);
             const radius = state.eraserRadius / (isInfinite ? state.zoom : 1);
-            if (eraseAtSegment(page, activePointer.lastX, activePointer.lastY, pt.x, pt.y, radius, state.eraserMode)) {
+            const dirty = eraseAtSegment(page, activePointer.lastX, activePointer.lastY, pt.x, pt.y, radius, state.eraserMode);
+            if (dirty) {
               activePointer.didChange = true;
-              renderSinglePage(activePointer.pageIdx);
+              if (!activePointer.dirtyRect) {
+                activePointer.dirtyRect = { ...dirty };
+              } else {
+                const dr = activePointer.dirtyRect;
+                if (dirty.x0 < dr.x0) dr.x0 = dirty.x0;
+                if (dirty.y0 < dr.y0) dr.y0 = dirty.y0;
+                if (dirty.x1 > dr.x1) dr.x1 = dirty.x1;
+                if (dirty.y1 > dr.y1) dr.y1 = dirty.y1;
+              }
+              if (!activePointer.eraseRaf) {
+                const pgIdx = activePointer.pageIdx;
+                activePointer.eraseRaf = requestAnimationFrame(() => {
+                  if (!activePointer) return;
+                  activePointer.eraseRaf = null;
+                  const dr = activePointer.dirtyRect;
+                  activePointer.dirtyRect = null;
+                  if (dr) renderDirtyRegion(pgIdx, dr);
+                });
+              }
             }
             activePointer.lastX = pt.x;
             activePointer.lastY = pt.y;
@@ -11206,26 +11524,16 @@
           if (activePointer.mode === 'text-create') {
             activePointer.curX = pt.x;
             activePointer.curY = pt.y;
-            renderSinglePage(activePointer.pageIdx);
-            const pctx = canvas.getContext('2d');
-            pctx.save();
-            const dpr = window.devicePixelRatio || 1;
-            if (isInfinite) {
-              pctx.setTransform(dpr * state.zoom, 0, 0, dpr * state.zoom, state.panX * dpr, state.panY * dpr);
-            } else {
-              const lw = parseFloat(canvas.dataset.logicalW);
-              const lh = parseFloat(canvas.dataset.logicalH);
-              pctx.setTransform(lw > 0 ? canvas.width / lw : dpr * state.zoom, 0, 0, lh > 0 ? canvas.height / lh : dpr * state.zoom, 0, 0);
-            }
-            const rx = Math.min(activePointer.startX, pt.x);
-            const ry = Math.min(activePointer.startY, pt.y);
-            const rw = Math.abs(pt.x - activePointer.startX);
-            const rh = Math.abs(pt.y - activePointer.startY);
-            pctx.strokeStyle = '#38bdf8';
-            pctx.lineWidth = 1.5 / z;
-            pctx.setLineDash([5 / z, 3 / z]);
-            pctx.strokeRect(rx, ry, rw, rh);
-            pctx.restore();
+            const sx = activePointer.startX, sy = activePointer.startY;
+            const cx = pt.x, cy = pt.y;
+            scheduleFastOverlay(activePointer.pageIdx, (pctx, _isInf, zO) => {
+              pctx.save();
+              pctx.strokeStyle = '#38bdf8';
+              pctx.lineWidth = 1.5 / zO;
+              pctx.setLineDash([5 / zO, 3 / zO]);
+              pctx.strokeRect(Math.min(sx, cx), Math.min(sy, cy), Math.abs(cx - sx), Math.abs(cy - sy));
+              pctx.restore();
+            });
             return;
           }
 
@@ -11236,7 +11544,7 @@
             rd.py = rd.cy + rd.lockedCircle.r * Math.sin(ang);
             rd.lx = pt.x;
             rd.ly = pt.y;
-            renderSinglePage(activePointer.pageIdx);
+            scheduleFastOverlay(activePointer.pageIdx);
             return;
           }
 
@@ -11268,7 +11576,7 @@
                 fontSize: 12
               };
             }
-            renderSinglePage(activePointer.pageIdx);
+            scheduleFastOverlay(activePointer.pageIdx);
             return;
           }
 
@@ -11423,14 +11731,15 @@
               if (activePointer.hasCache) {
                 renderGeoOverlayFromCache(canvas, isInfinite, activePointer.stroke);
               } else {
-                renderSinglePage(activePointer.pageIdx);
+                const stLive = activePointer.stroke;
+                scheduleFastOverlay(activePointer.pageIdx, (octx) => { if (stLive) drawStroke(octx, stLive, true); });
               }
               return;
             }
             if (activePointer.hasCache) {
               renderGeoOverlayFromCache(canvas, isInfinite, null);
             } else {
-              renderSinglePage(activePointer.pageIdx);
+              scheduleFastOverlay(activePointer.pageIdx);
             }
             return;
           }
@@ -11462,7 +11771,7 @@
               mctx.strokeRect(rx, ry, rw, rh);
               mctx.restore();
             } else {
-              renderSinglePage(activePointer.pageIdx);
+              scheduleFastOverlay(activePointer.pageIdx);
             }
           } else if (activePointer.mode === 'lasso-select') {
             const last = activePointer.points[activePointer.points.length - 1];
@@ -11495,7 +11804,7 @@
                 mctx.stroke();
                 mctx.restore();
               } else {
-                renderSinglePage(activePointer.pageIdx);
+                scheduleFastOverlay(activePointer.pageIdx);
               }
             }
           } else if (activePointer.mode === 'sel-rotate') {
@@ -11547,7 +11856,20 @@
               o.ref.y = rc.y - o.h / 2;
               o.ref.rotation = o.rotation + delta;
             });
-            scheduleSelPageRender(ap.pageIdx);
+            if (!ap.hasMoveCache) buildSelDragCache(ap);
+            if (ap.hasMoveCache && ap.movingEntries) {
+              if (!selMoveRaf) {
+                const pgIdx = ap.pageIdx;
+                selMoveRaf = requestAnimationFrame(() => {
+                  selMoveRaf = null;
+                  if (activePointer && activePointer.mode === 'sel-rotate' && activePointer.movingEntries) {
+                    renderSelMoveFromCache(pgIdx, activePointer.movingEntries);
+                  }
+                });
+              }
+            } else {
+              scheduleSelPageRender(ap.pageIdx);
+            }
           } else if (activePointer.mode === 'sel-move') {
             if (!activePointer.dragging) {
               if (Math.hypot(e.clientX - activePointer.startClientX, e.clientY - activePointer.startClientY) < activePointer.dragThreshold) {
@@ -11723,7 +12045,20 @@
               o.ref.w = Math.max(8, o.w * sx);
               o.ref.h = Math.max(8, o.h * sy);
             });
-            scheduleSelPageRender(activePointer.pageIdx);
+            if (!ap.hasMoveCache) buildSelDragCache(ap);
+            if (ap.hasMoveCache && ap.movingEntries) {
+              if (!selMoveRaf) {
+                const pgIdx = ap.pageIdx;
+                selMoveRaf = requestAnimationFrame(() => {
+                  selMoveRaf = null;
+                  if (activePointer && activePointer.mode === 'sel-resize' && activePointer.movingEntries) {
+                    renderSelMoveFromCache(pgIdx, activePointer.movingEntries);
+                  }
+                });
+              }
+            } else {
+              scheduleSelPageRender(activePointer.pageIdx);
+            }
           }
         });
 
@@ -12004,11 +12339,36 @@
             }
           } catch (_) {}
 
-          if (activePointer.mode === 'draw' && activePointer.stroke && !state.geoInstruments.ruler.active) {
-            smoothHandwritingStroke(activePointer.stroke.points);
+          if (overlayRafId !== null) {
+            cancelAnimationFrame(overlayRafId);
+            overlayRafId = null;
+            pendingOverlayDraw = null;
+          }
+          if (activePointer.nodeRaf) {
+            cancelAnimationFrame(activePointer.nodeRaf);
+            activePointer.nodeRaf = null;
+          }
+          if (activePointer.trimRaf) {
+            cancelAnimationFrame(activePointer.trimRaf);
+            activePointer.trimRaf = null;
+          }
+          if (activePointer.eraseRaf) {
+            cancelAnimationFrame(activePointer.eraseRaf);
+            activePointer.eraseRaf = null;
+            const dr = activePointer.dirtyRect;
+            activePointer.dirtyRect = null;
+            if (dr) renderDirtyRegion(activePointer.pageIdx, dr);
+          }
+
+          if (activePointer.mode === 'draw' && activePointer.stroke) {
+            if (!state.geoInstruments.ruler.active) {
+              smoothHandwritingStroke(activePointer.stroke.points);
+            }
             activePointer.stroke._bbox = null;
             delete activePointer.stroke._renderCache;
-            if (liveCacheCanvas.width === canvas.width && liveCacheCanvas.height === canvas.height) {
+            if (activePointer.stroke.isHighlighter) {
+              renderSinglePage(activePointer.pageIdx);
+            } else if (liveCacheCanvas.width === canvas.width && liveCacheCanvas.height === canvas.height) {
               renderLiveStrokeWithCache(canvas, activePointer.stroke, isInfinite, false);
             } else {
               renderSinglePage(activePointer.pageIdx);
@@ -12021,10 +12381,13 @@
           }
           state.geoSnapPoint = null;
           geoSnapCache = null;
-          if (activePointer.mode === 'sel-move' && activePointer.dragging) {
+          if ((activePointer.mode === 'sel-move' && activePointer.dragging) ||
+              (activePointer.mode === 'sel-rotate' && activePointer.hasMoveCache) ||
+              (activePointer.mode === 'node-edit' && activePointer.dragging)) {
             renderSinglePage(activePointer.pageIdx);
           }
           if (activePointer.mode === 'sel-resize') {
+            renderSinglePage(activePointer.pageIdx);
             updateSelectionBar();
           }
           if (activePointer.mode === 'erase' && !activePointer.didChange) {
@@ -13334,7 +13697,7 @@
       const VERSION_CACHE_KEY = 'goatnote_latest_release_cache';
       const appVersionBadge = document.getElementById('appVersionBadge');
       let latestReleaseInfo = {
-        version: 'v1.3.6',
+        version: 'v1.3.7',
         date: 'Dec 19, 2026',
         details: []
       };
