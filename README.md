@@ -1,5 +1,9 @@
 # The GOAT Note
 
+<p align="center">
+  <img src="./logo.png" alt="The GOAT Note logo" width="120" />
+</p>
+
 A free, offline-first, single-file note-taking and technical geometry web app built for students, engineers, and anyone who wants fast handwriting, math, and drafting tools—without subscriptions or heavy installs.
 
 **Live App:** [https://rajinmd25.github.io/GOAT-Note/](https://rajinmd25.github.io/GOAT-Note/)
