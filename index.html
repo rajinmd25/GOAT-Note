@@ -1589,7 +1589,7 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
         </button>
         <button id="btnModeBadge" class="mode-badge" title="Note Mode & Page Settings">Infinite</button>
-        <button id="appVersionBadge" type="button" class="version-badge" title="View latest update notes">v1.3.1</button>
+        <button id="appVersionBadge" type="button" class="version-badge" title="View latest update notes">v1.3.5</button>
       </div>
 
       <div class="topbar-center">
@@ -3164,8 +3164,35 @@
       // =====================================================================
       // 6. UNDO / REDO & AUTO-SAVE
       // =====================================================================
+      function fastCloneValue(val) {
+        if (val === null || typeof val !== 'object') return val;
+        if (Array.isArray(val)) {
+          const len = val.length;
+          const out = new Array(len);
+          for (let i = 0; i < len; i++) {
+            const item = val[i];
+            if (item !== null && typeof item === 'object' && !Array.isArray(item) && item.x !== undefined && item.y !== undefined && item.points === undefined && item.id === undefined) {
+              out[i] = item.p !== undefined ? { x: item.x, y: item.y, p: item.p } : { x: item.x, y: item.y };
+            } else {
+              out[i] = fastCloneValue(item);
+            }
+          }
+          return out;
+        }
+        const out = {};
+        const keys = Object.keys(val);
+        for (let i = 0; i < keys.length; i++) {
+          const k = keys[i];
+          if (k === '_renderCache') continue;
+          const v = val[k];
+          if (v === undefined || typeof v === 'function') continue;
+          out[k] = fastCloneValue(v);
+        }
+        return out;
+      }
+
       function clonePagesData(note) {
-        return JSON.parse(JSON.stringify(note.pages));
+        return fastCloneValue(note.pages);
       }
 
       function pushUndoSnapshot() {
@@ -8324,7 +8351,18 @@
         }
       }
 
-      function drawStroke(ctx, stroke) {
+      function setStrokeRenderCache(stroke, cacheObj) {
+        try {
+          Object.defineProperty(stroke, '_renderCache', {
+            value: cacheObj,
+            writable: true,
+            configurable: true,
+            enumerable: false
+          });
+        } catch (_) {}
+      }
+
+      function drawStroke(ctx, stroke, skipCache = false) {
         const pts = stroke.points;
         if (!pts || pts.length === 0) return;
 
@@ -8360,58 +8398,123 @@
           return;
         }
 
-        // Check if pressure varies meaningfully (cached per stroke when not live-drawing)
-        let hasPressure = false;
-        if (!stroke.isHighlighter) {
-          if (stroke._hasPressure !== undefined && stroke._bbox) {
-            hasPressure = stroke._hasPressure;
+        // Signature detects any point/width mutation (move, resize, node-edit, erase, trim)
+        const nPts = pts.length;
+        const midPt = pts[nPts >> 1];
+        const lastPt = pts[nPts - 1];
+        const sig = `${nPts}|${stroke.width}|${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}|${midPt.x.toFixed(1)},${midPt.y.toFixed(1)}|${lastPt.x.toFixed(1)},${lastPt.y.toFixed(1)}`;
+        const usePath2D = typeof Path2D !== 'undefined';
+
+        // Fast-path: reuse cached compiled Path2D buckets for finished strokes (both Infinite & Page Mode)
+        if (!skipCache && usePath2D && stroke._renderCache && stroke._renderCache.sig === sig) {
+          const rc = stroke._renderCache;
+          if (rc.singlePath) {
+            ctx.lineWidth = rc.singleWidth;
+            ctx.stroke(rc.singlePath);
           } else {
-            for (let i = 0; i < pts.length; i++) {
-              const p = pts[i].p;
-              if (p !== undefined && p !== 0.5) { hasPressure = true; break; }
+            const runs = rc.runs;
+            for (let r = 0; r < runs.length; r++) {
+              ctx.lineWidth = runs[r].w;
+              ctx.stroke(runs[r].p);
             }
-            if (stroke._bbox) stroke._hasPressure = hasPressure;
+          }
+          ctx.restore();
+          return;
+        }
+
+        // Check if pressure actually varies meaningfully across the stroke (not just constant != 0.5)
+        let hasPressure = false;
+        let constPressure = 0.5;
+        if (!stroke.isHighlighter) {
+          const pBase = pts[0].p ?? 0.5;
+          constPressure = pBase;
+          for (let i = 1; i < nPts; i++) {
+            const p = pts[i].p ?? 0.5;
+            if (Math.abs(p - pBase) > 0.02) { hasPressure = true; break; }
           }
         }
+
         if (!hasPressure) {
-          ctx.lineWidth = stroke.width;
-          ctx.beginPath();
-          ctx.moveTo(pts[0].x, pts[0].y);
-          for (let i = 1; i < pts.length - 1; i++) {
-            const mx = (pts[i].x + pts[i + 1].x) / 2;
-            const my = (pts[i].y + pts[i + 1].y) / 2;
-            ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+          const curved = Math.pow(Math.max(0.05, Math.min(1, constPressure)), 0.85);
+          const singleW = stroke.isHighlighter
+            ? stroke.width
+            : (constPressure === 0.5 ? stroke.width : Math.max(0.6, stroke.width * (0.2 + 1.45 * curved)));
+          ctx.lineWidth = singleW;
+          if (usePath2D) {
+            const path = new Path2D();
+            path.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < nPts - 1; i++) {
+              const mx = (pts[i].x + pts[i + 1].x) / 2;
+              const my = (pts[i].y + pts[i + 1].y) / 2;
+              path.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+            }
+            path.lineTo(lastPt.x, lastPt.y);
+            ctx.stroke(path);
+            if (!skipCache) setStrokeRenderCache(stroke, { sig, singlePath: path, singleWidth: singleW });
+          } else {
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < nPts - 1; i++) {
+              const mx = (pts[i].x + pts[i + 1].x) / 2;
+              const my = (pts[i].y + pts[i + 1].y) / 2;
+              ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+            }
+            ctx.lineTo(lastPt.x, lastPt.y);
+            ctx.stroke();
           }
-          const last = pts[pts.length - 1];
-          ctx.lineTo(last.x, last.y);
-          ctx.stroke();
         } else {
-          // Variable width segments with midpoint smoothing
-          for (let i = 0; i < pts.length - 1; i++) {
+          // Variable width segments batched into quantized (0.4px) runs to slash GPU draw calls by ~10-30x
+          const runs = [];
+          let curW = -1;
+          let curPath = null;
+          const pushRun = (w) => {
+            const qw = Math.max(0.6, Math.round(w * 2.5) / 2.5);
+            if (qw !== curW) {
+              curW = qw;
+              curPath = usePath2D ? new Path2D() : null;
+              if (usePath2D) runs.push({ w: qw, p: curPath });
+              else {
+                if (runs.length > 0) ctx.stroke();
+                runs.push(1);
+                ctx.lineWidth = qw;
+                ctx.beginPath();
+              }
+            }
+            return curPath;
+          };
+
+          for (let i = 0; i < nPts - 1; i++) {
             const p0 = pts[i];
             const p1 = pts[i + 1];
             const pressure = ((p0.p ?? 0.5) + (p1.p ?? 0.5)) / 2;
             const curved = Math.pow(Math.max(0.05, Math.min(1, pressure)), 0.85);
-            ctx.lineWidth = Math.max(0.6, stroke.width * (0.2 + 1.45 * curved));
-            ctx.beginPath();
+            const segW = Math.max(0.6, stroke.width * (0.2 + 1.45 * curved));
+            const target = pushRun(segW) || ctx;
             if (i === 0) {
-              ctx.moveTo(p0.x, p0.y);
-              ctx.lineTo((p0.x + p1.x) / 2, (p0.y + p1.y) / 2);
+              target.moveTo(p0.x, p0.y);
+              target.lineTo((p0.x + p1.x) / 2, (p0.y + p1.y) / 2);
             } else {
               const prev = pts[i - 1];
-              ctx.moveTo((prev.x + p0.x) / 2, (prev.y + p0.y) / 2);
-              ctx.quadraticCurveTo(p0.x, p0.y, (p0.x + p1.x) / 2, (p0.y + p1.y) / 2);
+              target.moveTo((prev.x + p0.x) / 2, (prev.y + p0.y) / 2);
+              target.quadraticCurveTo(p0.x, p0.y, (p0.x + p1.x) / 2, (p0.y + p1.y) / 2);
             }
+          }
+          const prev = pts[nPts - 2];
+          const lastCurved = Math.pow(Math.max(0.05, Math.min(1, lastPt.p ?? 0.5)), 0.85);
+          const lastW = Math.max(0.6, stroke.width * (0.2 + 1.45 * lastCurved));
+          const target = pushRun(lastW) || ctx;
+          target.moveTo((prev.x + lastPt.x) / 2, (prev.y + lastPt.y) / 2);
+          target.lineTo(lastPt.x, lastPt.y);
+
+          if (usePath2D) {
+            for (let r = 0; r < runs.length; r++) {
+              ctx.lineWidth = runs[r].w;
+              ctx.stroke(runs[r].p);
+            }
+            if (!skipCache) setStrokeRenderCache(stroke, { sig, runs });
+          } else {
             ctx.stroke();
           }
-          const last = pts[pts.length - 1];
-          const prev = pts[pts.length - 2];
-          const lastCurved = Math.pow(Math.max(0.05, Math.min(1, last.p ?? 0.5)), 0.85);
-          ctx.lineWidth = Math.max(0.6, stroke.width * (0.2 + 1.45 * lastCurved));
-          ctx.beginPath();
-          ctx.moveTo((prev.x + last.x) / 2, (prev.y + last.y) / 2);
-          ctx.lineTo(last.x, last.y);
-          ctx.stroke();
         }
         ctx.restore();
       }
@@ -8608,11 +8711,14 @@
           const endX = startX + logicalW / state.zoom + gridStep * 2;
           const endY = startY + logicalH / state.zoom + gridStep * 2;
           ctx.fillStyle = themeVars['--grid-dot'];
+          ctx.beginPath();
           for (let gx = startX; gx < endX; gx += gridStep) {
+            const dx = gx - halfDot;
             for (let gy = startY; gy < endY; gy += gridStep) {
-              ctx.fillRect(gx - halfDot, gy - halfDot, dotSize, dotSize);
+              ctx.rect(dx, gy - halfDot, dotSize, dotSize);
             }
           }
+          ctx.fill();
 
           // Optional page border lines in Infinite Mode
           if (state.showInfinitePageBorders && !forExport) {
@@ -9230,7 +9336,7 @@
         cctx.drawImage(canvas, 0, 0);
       }
 
-      function renderLiveStrokeWithCache(canvas, stroke, isInfinite) {
+      function renderLiveStrokeWithCache(canvas, stroke, isInfinite, skipCache = true) {
         const dpr = window.devicePixelRatio || 1;
         const ctx = canvas.getContext('2d');
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -9244,7 +9350,7 @@
           const sy = lh > 0 ? canvas.height / lh : dpr * state.zoom;
           ctx.setTransform(sx, 0, 0, sy, 0, 0);
         }
-        drawStroke(ctx, stroke);
+        drawStroke(ctx, stroke, skipCache);
       }
 
       function renderBasePageToLiveCache(pageIdx, skipGeoInstruments = true) {
@@ -9390,6 +9496,8 @@
         if (!note) return;
         const dpr = window.devicePixelRatio || 1;
         if (note.mode === 'infinite') {
+          navCacheValid = false;
+          if (navSettleTimer) { clearTimeout(navSettleTimer); navSettleTimer = null; }
           const canvas = el.infiniteCanvas;
           const ctx = canvas.getContext('2d');
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -9563,11 +9671,62 @@
         }
         return false;
       }
+      const navCacheCanvas = document.createElement('canvas');
+      let navCacheValid = false;
+      let navCachePanX = 0;
+      let navCachePanY = 0;
+      let navCacheZoom = 1;
+      let navSettleTimer = null;
+
+      function ensureNavCache() {
+        const note = getActiveNote();
+        if (!note || note.mode !== 'infinite' || navCacheValid) return;
+        const srcCanvas = el.infiniteCanvas;
+        if (!srcCanvas || srcCanvas.width < 1 || srcCanvas.height < 1) return;
+        navCacheCanvas.width = srcCanvas.width;
+        navCacheCanvas.height = srcCanvas.height;
+        const nctx = navCacheCanvas.getContext('2d');
+        nctx.setTransform(1, 0, 0, 1, 0, 0);
+        nctx.drawImage(srcCanvas, 0, 0);
+        navCachePanX = state.panX;
+        navCachePanY = state.panY;
+        navCacheZoom = state.zoom;
+        navCacheValid = true;
+      }
+
+      function renderNavPreview() {
+        const srcCanvas = el.infiniteCanvas;
+        if (!srcCanvas || !navCacheValid || navCacheCanvas.width < 1 || navCacheCanvas.height < 1) return false;
+        const dpr = window.devicePixelRatio || 1;
+        const ctx = srcCanvas.getContext('2d');
+        const themeVars = (THEMES[state.theme] || THEMES.midnight).vars;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = themeVars['--canvas-bg'];
+        ctx.fillRect(0, 0, srcCanvas.width, srcCanvas.height);
+
+        const scale = state.zoom / navCacheZoom;
+        const tx = (state.panX - navCachePanX * scale) * dpr;
+        const ty = (state.panY - navCachePanY * scale) * dpr;
+        ctx.drawImage(navCacheCanvas, tx, ty, navCacheCanvas.width * scale, navCacheCanvas.height * scale);
+        return true;
+      }
+
       function scheduleNavRender() {
         if (navRafId !== null) return;
         navRafId = requestAnimationFrame(() => {
           navRafId = null;
-          renderActiveView();
+          const note = getActiveNote();
+          if (note?.mode === 'infinite' && navCacheValid && renderNavPreview()) {
+            clearTimeout(navSettleTimer);
+            navSettleTimer = setTimeout(() => {
+              navSettleTimer = null;
+              navCacheValid = false;
+              renderSinglePage(0);
+            }, 120);
+          } else {
+            navCacheValid = false;
+            renderActiveView();
+          }
         });
       }
 
@@ -9640,6 +9799,7 @@
           }
 
           if (e.button === 1 || spaceHeld || state.tool === 'pan') {
+            if (isInfinite) ensureNavCache();
             spacePanLast = { x: e.clientX, y: e.clientY };
             activePointer = {
               id: e.pointerId,
@@ -10487,6 +10647,7 @@
               if (dx !== 0 || dy !== 0) {
                 const note = getActiveNote();
                 if (note?.mode === 'infinite') {
+                  ensureNavCache();
                   state.panX += dx;
                   state.panY += dy;
                   scheduleNavRender();
@@ -10517,6 +10678,7 @@
                 const nextZoom = Math.max(0.25, Math.min(4, baseZoom * factor));
                 const note = getActiveNote();
                 if (note?.mode === 'infinite') {
+                  ensureNavCache();
                   const rect = el.infiniteContainer.getBoundingClientRect();
                   const cx = zZoomAnchor.clientX - rect.left;
                   const cy = zZoomAnchor.clientY - rect.top;
@@ -10961,6 +11123,10 @@
           }
 
           if (activePointer.mode === 'draw') {
+            if ((e.pointerType === 'pen' || e.pointerType === 'mouse') && e.buttons === 0) {
+              endPointer(e);
+              return;
+            }
             const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
             const outerP = e.pressure > 0 ? e.pressure : 0.5;
             const zDraw = isInfinite ? state.zoom : 1;
@@ -11806,10 +11972,22 @@
             return;
           }
 
+          const isInfinite = note?.mode === 'infinite';
+          try {
+            if (canvas.hasPointerCapture && canvas.hasPointerCapture(e.pointerId)) {
+              canvas.releasePointerCapture(e.pointerId);
+            }
+          } catch (_) {}
+
           if (activePointer.mode === 'draw' && activePointer.stroke && !state.geoInstruments.ruler.active) {
             smoothHandwritingStroke(activePointer.stroke.points);
             activePointer.stroke._bbox = null;
-            renderSinglePage(activePointer.pageIdx);
+            delete activePointer.stroke._renderCache;
+            if (liveCacheCanvas.width === canvas.width && liveCacheCanvas.height === canvas.height) {
+              renderLiveStrokeWithCache(canvas, activePointer.stroke, isInfinite, false);
+            } else {
+              renderSinglePage(activePointer.pageIdx);
+            }
           }
 
           if (selMoveRaf) {
@@ -11981,16 +12159,29 @@
         setZoom(1);
       });
 
+      function scheduleWheelRender() {
+        scheduleNavRender();
+      }
       el.infiniteContainer.addEventListener('wheel', (e) => {
         e.preventDefault();
+        ensureNavCache();
         if (e.ctrlKey || e.metaKey) {
           const rect = el.infiniteContainer.getBoundingClientRect();
           const factor = e.deltaY < 0 ? 1.1 : 0.9;
-          setZoom(state.zoom * factor, e.clientX - rect.left, e.clientY - rect.top);
+          const clamped = Math.max(0.25, Math.min(4, state.zoom * factor));
+          const cx = e.clientX - rect.left;
+          const cy = e.clientY - rect.top;
+          const worldX = (cx - state.panX) / state.zoom;
+          const worldY = (cy - state.panY) / state.zoom;
+          state.zoom = clamped;
+          state.panX = cx - worldX * state.zoom;
+          state.panY = cy - worldY * state.zoom;
+          updateZoomLabel();
+          scheduleWheelRender();
         } else {
           state.panX -= e.deltaX;
           state.panY -= e.deltaY;
-          renderActiveView();
+          scheduleWheelRender();
         }
       }, { passive: false });
 
@@ -13118,7 +13309,7 @@
       const VERSION_CACHE_KEY = 'goatnote_latest_release_cache';
       const appVersionBadge = document.getElementById('appVersionBadge');
       let latestReleaseInfo = {
-        version: 'v1.3.1',
+        version: 'v1.3.5',
         date: 'Dec 19, 2026',
         details: []
       };
