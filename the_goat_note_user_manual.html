@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The GOAT Note — User Manual</title>
+  <style>
+    :root {
+      --bg-app: #0b0d11;
+      --bg-panel: #13161d;
+      --bg-elevated: #1b1f29;
+      --bg-hover: #242936;
+      --border: #262c3a;
+      --border-strong: #374054;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #38bdf8;
+      --accent-dim: rgba(56, 189, 248, 0.14);
+      --warn-bg: rgba(245, 158, 11, 0.11);
+      --warn-border: rgba(245, 158, 11, 0.45);
+      --warn-text: #fbbf24;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-primary);
+      line-height: 1.65;
+      font-size: 15px;
+    }
+
+    /* Top Header */
+    .doc-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      height: 58px;
+      background: rgba(19, 22, 29, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 22px;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15.5px;
+      color: var(--text-primary);
+      text-decoration: none;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+    }
+    .version-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .btn-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      background: var(--bg-elevated);
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn-link:hover {
+      background: var(--bg-hover);
+      border-color: var(--accent);
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #07131e;
+      border-color: var(--accent);
+    }
+    .btn-primary:hover {
+      background: #7dd3fc;
+      border-color: #7dd3fc;
+    }
+
+    /* Layout */
+    .layout {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 32px;
+      padding: 28px 24px 80px;
+    }
+
+    /* Sticky Sidebar TOC */
+    .toc {
+      position: sticky;
+      top: 82px;
+      align-self: start;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      max-height: calc(100vh - 104px);
+      overflow-y: auto;
+    }
+    .toc-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin: 0 0 10px 6px;
+    }
+    .toc a {
+      display: block;
+      padding: 6px 10px;
+      border-radius: 6px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 13.5px;
+      transition: background 0.12s, color 0.12s;
+    }
+    .toc a:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+    .toc .toc-sub {
+      padding-left: 20px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    /* Main Content */
+    .content {
+      min-width: 0;
+    }
+    .hero {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(19, 22, 29, 0.96) 60%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 32px;
+      margin-bottom: 24px;
+    }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: 32px;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 16px;
+      max-width: 68ch;
+    }
+
+    /* Callout Banners */
+    .callout {
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      margin: 18px 0;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+    }
+    .callout-warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+    }
+    .callout-warn strong {
+      color: var(--warn-text);
+    }
+    .callout-tip {
+      background: var(--accent-dim);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+    .callout-tip strong {
+      color: var(--accent);
+    }
+    .callout p {
+      margin: 6px 0 0;
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+    .callout p:first-child { margin-top: 0; }
+
+    /* Sections */
+    section {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 26px 28px;
+      margin-bottom: 22px;
+      scroll-margin-top: 78px;
+    }
+    section h2 {
+      margin: 0 0 14px;
+      font-size: 22px;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    section h3 {
+      margin: 22px 0 8px;
+      font-size: 16px;
+      color: var(--accent);
+    }
+    section p {
+      margin: 0 0 12px;
+      color: var(--text-secondary);
+    }
+    section ul, section ol {
+      margin: 8px 0 14px;
+      padding-left: 22px;
+      color: var(--text-secondary);
+    }
+    section li {
+      margin-bottom: 6px;
+    }
+    section li strong {
+      color: var(--text-primary);
+    }
+
+    /* Feature Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px 16px;
+    }
+    .card h4 {
+      margin: 0 0 6px;
+      font-size: 14.5px;
+      color: var(--text-primary);
+    }
+    .card p {
+      margin: 0;
+      font-size: 13.2px;
+      color: var(--text-secondary);
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0;
+      font-size: 13.8px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      color: var(--text-primary);
+      font-weight: 600;
+      background: var(--bg-elevated);
+    }
+    td {
+      color: var(--text-secondary);
+    }
+
+    /* Keyboard Key Badges */
+    kbd {
+      display: inline-block;
+      padding: 2px 7px;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--text-primary);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      border-bottom-width: 2px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.8px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--bg-elevated);
+      color: var(--accent);
+      border: 1px solid var(--border);
+    }
+
+    .theme-swatches {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .swatch {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text-primary);
+    }
+    .swatch-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.2);
+      flex-shrink: 0;
+    }
+
+    footer {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      margin-top: 40px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+    }
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+        padding: 16px 14px 60px;
+      }
+      .toc {
+        position: static;
+        max-height: none;
+      }
+      section { padding: 20px 18px; }
+      .hero { padding: 22px 20px; }
+      .hero h1 { font-size: 26px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="doc-header">
+    <a class="brand" href="./index.html">
+      <span class="brand-dot"></span>
+      <span>The GOAT Note — User Manual</span>
+      <span class="version-pill">v1.3.8</span>
+    </a>
+    <div class="header-actions">
+      <a class="btn-link" href="https://github.com/rajinmd25/GOAT-Note" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn-link btn-primary" href="./index.html">← Back to App</a>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="toc" aria-label="Table of Contents">
+      <p class="toc-title">On this page</p>
+      <a href="#getting-started">1. Getting Started</a>
+      <a href="#workspace-modes">2. Infinite &amp; Page Modes</a>
+      <a href="#pens-ink">3. Pens, Highlighter &amp; Ink</a>
+      <a href="#eraser-laser">4. Eraser &amp; Laser Pointer</a>
+      <a href="#selection-editing">5. Selection &amp; Editing</a>
+      <a href="#geometry-tools">6. Geometry &amp; Drafting Tools</a>
+      <a class="toc-sub" href="#geo-instruments">Ruler &amp; Compass</a>
+      <a class="toc-sub" href="#dim-tools">Dimensioning Tools</a>
+      <a class="toc-sub" href="#trim-node">Quick Trim &amp; Node Edit</a>
+      <a href="#rich-content">7. Text, LaTeX, Images &amp; Graphs</a>
+      <a href="#files-sync">8. Files, Folders &amp; Saving</a>
+      <a href="#themes-settings">9. Themes &amp; Display Options</a>
+      <a href="#shortcuts">10. Keyboard Shortcuts</a>
+      <a href="#updates-troubleshooting">11. Updates &amp; Troubleshooting</a>
+    </aside>
+
+    <main class="content">
+      <div class="hero">
+        <h1>The GOAT Note User Manual</h1>
+        <p>Everything you need to know about writing, sketching technical geometry, adding math equations, organizing local folders, and exporting PDFs in your free, offline-first note-taking workspace.</p>
+      </div>
+
+      <div class="callout callout-warn">
+        <p><strong>⚠️ Important Notice for Mobile &amp; Tablet Users</strong></p>
+        <p>The GOAT Note is built and optimized primarily for <strong>PC/desktop browsers</strong> (Windows, macOS, Linux — <strong>Chrome</strong> or <strong>Edge</strong> recommended). On phones and tablets, local folder sync (<code>.goatnote</code> direct folder saving) is not supported by most browsers, toolbar space may feel cramped, and keyboard shortcuts or some stylus hover behaviors may be limited. For the best experience, use a desktop or laptop browser.</p>
+      </div>
+
+      <!-- 1. GETTING STARTED -->
+      <section id="getting-started">
+        <h2>1. Getting Started</h2>
+        <p>The GOAT Note runs completely inside your browser as a single self-contained file (<code>index.html</code>). There are no accounts, subscriptions, or cloud uploads required.</p>
+        <div class="grid">
+          <div class="card">
+            <h4>Open Online</h4>
+            <p>Visit the hosted app on GitHub Pages in Chrome, Edge, or any modern desktop browser. Once loaded, your notes stay private on your device.</p>
+          </div>
+          <div class="card">
+            <h4>Run Completely Offline</h4>
+            <p>Download <code>index.html</code> (and <code>manual.html</code> for offline help) from the repository and double-click <code>index.html</code> anytime without internet.</p>
+          </div>
+          <div class="card">
+            <h4>Check What's New</h4>
+            <p>Click the version badge (e.g., <code>v1.3.8</code>) in the top-left corner anytime to view the latest app update notes.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. WORKSPACE MODES -->
+      <section id="workspace-modes">
+        <h2>2. Infinite Canvas &amp; Page Modes</h2>
+        <p>Click the mode badge next to the sidebar button in the top-left bar (<code>Infinite</code> or <code>Page</code>) to configure your note's layout and page settings.</p>
+        <ul>
+          <li><strong>Infinite Mode:</strong> An endless dot-grid canvas ideal for brainstorming, derivations, and large technical diagrams. Toggle optional A4 page border lines using the grid button in the top-right toolbar when you want visual page boundaries.</li>
+          <li><strong>Page Mode:</strong> Structured pages with consistent dimensions—ideal for lecture handouts, printable notes, and multi-page PDF annotation.</li>
+          <li><strong>Navigation:</strong> Pan freely using the <strong>Pan (Hand)</strong> tool, middle-mouse drag, <kbd>Space</kbd> + drag, or scroll wheel. Zoom with <kbd>Ctrl</kbd> + scroll wheel or the bottom-right zoom controls (<code>-</code>, <code>100%</code>, <code>+</code>, <code>Reset</code>).</li>
+        </ul>
+      </section>
+
+      <!-- 3. PENS & HIGHLIGHTER -->
+      <section id="pens-ink">
+        <h2>3. Pens, Highlighter &amp; Ink</h2>
+        <p>The top toolbar holds your customizable pen slots, a highlighter, a pressure toggle, and palm rejection for drawing tablets.</p>
+        <ul>
+          <li><strong>Custom Pens:</strong> Click any pen button to draw. Click the <em>active</em> pen again to edit its color and thickness. Click <strong>+</strong> to add a new pen slot.</li>
+          <li><strong>Quick Numpad Switching:</strong> Press <kbd>Numpad 1</kbd>–<kbd>9</kbd> to switch to pens 1–9, and <kbd>Numpad 0</kbd> for pen 10.</li>
+          <li><strong>Quick Resize:</strong> Hold <kbd>Alt</kbd> + drag on the canvas to resize the active pen width on the fly.</li>
+          <li><strong>Highlighter:</strong> Click the Highlighter button to activate, and click it again to customize color, opacity, and size. Highlighters automatically render <strong>under strokes and geometry components</strong> and <strong>over any images beneath them</strong> so your writing always stays crisp and readable.</li>
+          <li><strong>Stylus Pressure Sensitivity:</strong> Toggle the wave/curve icon in the top-right bar to enable or disable pressure-based line thickness for drawing tablets and pens.</li>
+          <li><strong>Palm Rejection (Stylus Only):</strong> Toggle the nib icon in the top-right bar to ignore finger/palm touch drawing while still allowing stylus and mouse input.</li>
+        </ul>
+      </section>
+
+      <!-- 4. ERASER & LASER -->
+      <section id="eraser-laser">
+        <h2>4. Eraser &amp; Laser Pointer</h2>
+        <ul>
+          <li><strong>Eraser (<kbd>E</kbd>):</strong> Click the Eraser tool to erase. Click it again while active to adjust the eraser radius and switch between:
+            <ul>
+              <li><strong>Size (Partial) Mode:</strong> Cuts through and erases just the part of a stroke you drag over.</li>
+              <li><strong>Whole-Stroke Mode:</strong> Removes an entire stroke the moment the eraser touches it.</li>
+            </ul>
+          </li>
+          <li><strong>Laser Pointer:</strong> Draws a glowing temporary presentation trail that fades away automatically—perfect for teaching, screen sharing, or explaining diagrams without leaving permanent ink.</li>
+          <li><strong>Paint Bucket (<kbd>G</kbd>):</strong> Click enclosed regions to fill them. Click the active Paint Bucket button again to choose between <strong>Solid Fill</strong> and <strong>Hatching</strong> patterns.</li>
+        </ul>
+      </section>
+
+      <!-- 5. SELECTION & EDITING -->
+      <section id="selection-editing">
+        <h2>5. Selection &amp; Editing</h2>
+        <ul>
+          <li><strong>Select / Box Select (<kbd>V</kbd>):</strong> Click any object to select it, or drag a rectangle around multiple items (strokes, geometry, text, equations, images, fills, and dimensions).</li>
+          <li><strong>Lasso Select:</strong> Use the dedicated Lasso button right beside Select to draw a freeform loop around exactly the items you want to grab.</li>
+          <li><strong>Move, Resize &amp; Rotate:</strong> Drag inside a selection to move it, drag the corner handles to resize, or drag the top circular rotation handle to rotate freely (also use the selection bar's <strong>Rotate -15°</strong> and <strong>Rotate +15°</strong> buttons).</li>
+          <li><strong>Undo &amp; Redo:</strong> Use the toolbar arrows or press <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd>.</li>
+          <li><strong>Delete:</strong> Select one or more objects and press <kbd>Delete</kbd> or <kbd>Backspace</kbd>.</li>
+        </ul>
+      </section>
+
+      <!-- 6. GEOMETRY & DRAFTING TOOLS -->
+      <section id="geometry-tools">
+        <h2>6. Geometry &amp; Drafting Tools</h2>
+        <p>The second toolbar row gives you precision CAD-inspired shapes, virtual instruments, snapping, trimming, and dimensioning right next to your handwriting.</p>
+        <div class="grid">
+          <div class="card">
+            <h4>Line &amp; Arrow</h4>
+            <p>Hold <kbd>Shift</kbd> to snap to 15° angles. Choose arrow style: <strong>End</strong> (one-sided), <strong>Both Ends</strong> (double-sided), or <strong>Middle</strong> arrowhead.</p>
+          </div>
+          <div class="card">
+            <h4>Rectangle &amp; Ellipse</h4>
+            <p>Hold <kbd>Shift</kbd> while dragging to lock a perfect <strong>Square</strong> or <strong>Circle</strong>.</p>
+          </div>
+          <div class="card">
+            <h4>Circle, Triangle &amp; Polygon</h4>
+            <p>Drag from center for circles and regular polygons (set the number of sides <code>N</code> in the bar). Hold <kbd>Shift</kbd> on Triangle for an equilateral triangle.</p>
+          </div>
+          <div class="card">
+            <h4>Snapping Options</h4>
+            <p>Click the magnet/snap button at the right end of the geometry bar to toggle snapping to endpoints, intersections, centers, stroke edges, or all at once.</p>
+          </div>
+        </div>
+
+        <h3 id="geo-instruments">Virtual Ruler &amp; Compass</h3>
+        <ul>
+          <li><strong>Ruler:</strong> Shows live <code>cm/mm</code> markings, can be resized and rotated, snaps to endpoints and intersections, and includes lock buttons to freeze the <strong>Angle</strong> or <strong>Length</strong> so they can only be changed by typing exact values.</li>
+          <li><strong>Compass:</strong> Drag the <strong>red pin</strong> to place the center, drag the <strong>blue tip</strong> to set the radius and snap to geometry, and drag the <strong>green top</strong> to sweep a crisp arc or full circle.</li>
+        </ul>
+
+        <h3 id="dim-tools">Dimensioning Tools</h3>
+        <ul>
+          <li><strong>CAD Length Dimension:</strong> Click/drag between two points to measure and annotate distance. Snaps to endpoints and strokes.</li>
+          <li><strong>CAD Radius Dimension:</strong> Drag from a circle's center to its edge (or snap directly onto a drawn circle) to place a radius callout.</li>
+          <li><strong>CAD Angle Dimension:</strong> Click the <strong>Vertex</strong>, then <strong>Ray 1</strong>, then <strong>Ray 2</strong>, and move your cursor to place the angle arc and readout (supports both minor and reflex angles).</li>
+        </ul>
+
+        <h3 id="trim-node">Quick Trim &amp; Node / Endpoint Edit</h3>
+        <ul>
+          <li><strong>Quick Trim (AutoCAD-style):</strong> Hover to preview the highlighted segment between intersections, then click or drag across segments to trim them cleanly.</li>
+          <li><strong>Node / Endpoint Edit:</strong> Drag individual vertices, endpoints, or curve handles—or drag a box to select multiple overlapping endpoints at once. Snap guides help you align and extend lines along their exact original angle.</li>
+        </ul>
+      </section>
+
+      <!-- 7. RICH CONTENT -->
+      <section id="rich-content">
+        <h2>7. Text, LaTeX, Images &amp; Graphs</h2>
+        <ul>
+          <li><strong>Text Box (<kbd>T</kbd>):</strong> Click or drag on the canvas to place an editable text box. Double-click any existing text box to edit it later.</li>
+          <li><strong>LaTeX Equations (<kbd>M</kbd>):</strong> Opens the equation editor powered by MathJax. Type LaTeX syntax and click the checkmark (or press <kbd>Enter</kbd>) to render sharp SVG math right on your canvas.</li>
+          <li><strong>Images:</strong> Click the Image button in the top bar to pick a file from your PC, or simply paste directly from your clipboard with <kbd>Ctrl</kbd>+<kbd>V</kbd>.</li>
+          <li><strong>Insert Graph:</strong> Click the Graph tool on the geometry toolbar to plot functions, equations, and point tables directly onto your note. Click a placed graph with the Select tool (double-click) to edit it anytime.</li>
+        </ul>
+      </section>
+
+      <!-- 8. FILES, FOLDERS & SAVING -->
+      <section id="files-sync">
+        <h2>8. Files, Folders &amp; Saving</h2>
+        <p>Toggle the left Explorer sidebar with the sidebar button or <kbd>B</kbd>.</p>
+        <ul>
+          <li><strong>Local Folder Sync (Chrome / Edge Desktop):</strong> Connect a folder on your PC to save and organize real folders and <code>.goatnote</code> files directly on your drive. Use the folder toolbar to create subfolders, refresh the tree, or open Folder Settings.</li>
+          <li><strong>File Compatibility:</strong> Notes save as <code>.goatnote</code> files. Legacy <code>.inknote</code> and <code>.json</code> files are automatically recognized when opening or importing.</li>
+          <li><strong>Renaming &amp; Deleting:</strong> Hover any folder or file in the sidebar and click the pencil icon (<code>✎</code>) to rename or <code>✕</code> to delete. Omitting the extension when renaming automatically keeps the original extension.</li>
+          <li><strong>Open PDF:</strong> Click <strong>Open PDF</strong> in the sidebar to import any multi-page PDF and annotate directly on top of its pages.</li>
+          <li><strong>Export PDF:</strong> Click the blue Export icon in the top-right corner to export your note as a clean PDF.</li>
+          <li><strong>Quiet Auto-Save:</strong> Edits automatically save after a short pause (about 4 seconds of idle time), and any pending changes are automatically flushed when you hide or close the tab.</li>
+        </ul>
+      </section>
+
+      <!-- 9. THEMES & DISPLAY OPTIONS -->
+      <section id="themes-settings">
+        <h2>9. Themes &amp; Display Options</h2>
+        <p>Click the palette icon in the top-right bar to switch between six built-in themes:</p>
+        <div class="theme-swatches">
+          <div class="swatch"><span class="swatch-dot" style="background:#0b0d11;border-color:#38bdf8;"></span>Midnight Dark</div>
+          <div class="swatch"><span class="swatch-dot" style="background:#000000;border-color:#60a5fa;"></span>Obsidian AMOLED</div>
+          <div class="swatch"><span class="swatch-dot" style="background:#1b2028;border-color:#88c0d0;"></span>Nordic Slate</div>
+          <div class="swatch"><span class="swatch-dot" style="background:#1e1c1a;border-color:#f59e0b;"></span>Warm Charcoal</div>
+          <div class="swatch"><span class="swatch-dot" style="background:#f8fafc;border-color:#2563eb;"></span>Clean Light</div>
+          <div class="swatch"><span class="swatch-dot" style="background:#071a33;border-color:#5ce1e6;"></span>Naval Blueprint</div>
+        </div>
+      </section>
+
+      <!-- 10. KEYBOARD SHORTCUTS -->
+      <section id="shortcuts">
+        <h2>10. Keyboard Shortcuts</h2>
+        <table>
+          <thead>
+            <tr><th>Shortcut</th><th>Action</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><kbd>Numpad 1</kbd>–<kbd>9</kbd> / <kbd>0</kbd></td><td>Switch to Pen 1–9 / Pen 10</td></tr>
+            <tr><td><kbd>V</kbd></td><td>Select / Box Select tool</td></tr>
+            <tr><td><kbd>H</kbd> or <kbd>Space</kbd> + Drag</td><td>Pan canvas</td></tr>
+            <tr><td><kbd>E</kbd></td><td>Eraser tool</td></tr>
+            <tr><td><kbd>G</kbd></td><td>Paint Bucket (Solid / Hatching)</td></tr>
+            <tr><td><kbd>T</kbd></td><td>Add Text Box</td></tr>
+            <tr><td><kbd>M</kbd></td><td>Add LaTeX Equation</td></tr>
+            <tr><td><kbd>B</kbd></td><td>Toggle Notes Explorer Sidebar</td></tr>
+            <tr><td><kbd>Alt</kbd> + Drag</td><td>Resize active pen width on canvas</td></tr>
+            <tr><td><kbd>Shift</kbd> (with shapes/lines)</td><td>Snap angle to 15° or lock Square/Circle/Equilateral</td></tr>
+            <tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd></td><td>Undo / Redo</td></tr>
+            <tr><td><kbd>Ctrl</kbd> + <kbd>V</kbd></td><td>Paste image from clipboard</td></tr>
+            <tr><td><kbd>Ctrl</kbd> + Scroll</td><td>Zoom in / out</td></tr>
+            <tr><td><kbd>Delete</kbd> / <kbd>Backspace</kbd></td><td>Delete selected objects</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 11. UPDATES & TROUBLESHOOTING -->
+      <section id="updates-troubleshooting">
+        <h2>11. Updates &amp; Troubleshooting</h2>
+        <div class="callout callout-tip">
+          <p><strong>Tip: Seeing an older version?</strong></p>
+          <p>If a new update was just released and your browser still shows the old version badge, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> (or <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> on Mac) to hard-refresh the page.</p>
+        </div>
+        <ul>
+          <li><strong>Local folder won't open or save:</strong> Make sure you are using a desktop Chromium browser (Chrome or Edge). Firefox, Safari, and most mobile browsers don't support direct folder editing.</li>
+          <li><strong>Stylus or tablet feels unresponsive:</strong> Toggle <strong>Palm Rejection</strong> in the top-right bar if touch input is interfering with your pen.</li>
+          <li><strong>Update pop-up doesn't appear offline:</strong> That's normal—the app checks GitHub for new <code>index.html</code> updates only when you have internet access, and works completely fine offline using your cached version label.</li>
+          <li><strong>Report a bug or suggest a feature:</strong> Open an issue on <a href="https://github.com/rajinmd25/GOAT-Note/issues" target="_blank" rel="noopener" style="color:var(--accent);">GitHub Issues</a>.</li>
+        </ul>
+      </section>
+
+      <footer>
+        The GOAT Note — Created &amp; maintained by <a href="https://github.com/rajinmd25" target="_blank" rel="noopener">@rajinmd25</a> ·
+        <a href="./index.html">Open App</a> ·
+        <a href="https://github.com/rajinmd25/GOAT-Note" target="_blank" rel="noopener">Repository</a>
+      </footer>
+    </main>
+  </div>
+
+</body>
+</html>
