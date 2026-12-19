@@ -1195,6 +1195,67 @@
     }
     .swatch-opt:hover { transform: scale(1.12); }
     .swatch-opt.selected { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+    .swatch-item { position: relative; display: flex; align-items: center; justify-content: center; }
+    .swatch-opt.editing { border: 1.5px dashed rgba(255,255,255,0.65); }
+    .swatch-opt.edit-target { box-shadow: 0 0 0 2px var(--accent); transform: scale(1.1); }
+    .swatch-remove-btn {
+      position: absolute;
+      top: -5px;
+      right: -3px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid rgba(0,0,0,0.6);
+      background: #ef4444;
+      color: #fff;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      z-index: 2;
+    }
+    .swatch-remove-btn:hover { background: #dc2626; transform: scale(1.12); }
+    .palette-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .palette-edit-toggle {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+    .palette-edit-toggle:hover,
+    .palette-edit-toggle.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .palette-edit-bar {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .palette-edit-bar.open { display: flex; }
+    .palette-edit-hint {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      display: none;
+    }
+    .palette-edit-hint.open { display: block; }
 
     .color-picker-wrap {
       display: flex;
@@ -1589,7 +1650,7 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
         </button>
         <button id="btnModeBadge" class="mode-badge" title="Note Mode & Page Settings">Infinite</button>
-        <button id="appVersionBadge" type="button" class="version-badge" title="View latest update notes">v1.3.8</button>
+        <button id="appVersionBadge" type="button" class="version-badge" title="View latest update notes">v1.4.0</button>
       </div>
 
       <div class="topbar-center">
@@ -1622,8 +1683,8 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
           <span id="highlighterSwatch" style="width:9px;height:9px;border-radius:50%;background:#fbbf24;border:1px solid rgba(255,255,255,0.45);display:inline-block;flex-shrink:0;"></span>
         </button>
-        <button id="toolLaser" class="btn btn-icon" title="Laser Pointer (Fading presentation trail)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="7" r="3" fill="#ef4444" stroke="#ef4444"/><path d="m14.5 9.5-9.5 9.5"/><path d="M17 2v1"/><path d="M22 7h-1"/><path d="m20.5 3.5-.7.7"/><path d="m20.5 10.5-.7-.7"/></svg>
+        <button id="toolLaser" class="btn btn-icon" title="Laser Pointer — Click again for color palette">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle id="laserToolDot" cx="17" cy="7" r="3" fill="#ef4444" stroke="#ef4444"/><path d="m14.5 9.5-9.5 9.5"/><path d="M17 2v1"/><path d="M22 7h-1"/><path d="m20.5 3.5-.7.7"/><path d="m20.5 10.5-.7-.7"/></svg>
         </button>
 
         <div class="divider-v"></div>
@@ -1872,8 +1933,16 @@
       <button id="btnClosePenPopover" class="btn btn-icon" style="height:24px;width:24px;">✕</button>
     </div>
     <div class="form-row">
-      <label class="form-label">Color</label>
+      <div class="palette-label-row">
+        <label class="form-label" style="margin:0;">Color</label>
+        <button type="button" id="btnEditPenPalette" class="palette-edit-toggle" title="Add, replace, or remove palette colors">Edit Palette</button>
+      </div>
       <div id="penSwatches" class="swatches-grid"></div>
+      <div id="penPaletteHint" class="palette-edit-hint">Click a swatch to replace it with the color below, or × to remove.</div>
+      <div id="penPaletteEditBar" class="palette-edit-bar">
+        <button type="button" id="btnAddPenSwatch" class="btn" style="height:24px;font-size:11px;flex:1;padding:0 8px;">+ Add Color</button>
+        <button type="button" id="btnResetPenPalette" class="btn" style="height:24px;font-size:11px;padding:0 8px;">Reset</button>
+      </div>
       <div class="color-picker-wrap">
         <input id="penColorInput" type="color" value="#f1f5f9" />
         <input id="penColorHex" class="input-text" type="text" value="#f1f5f9" style="height:28px;flex:1;font-size:12px;" />
@@ -2053,8 +2122,16 @@
       <button id="btnCloseHighlighterPopover" class="btn btn-icon" style="height:24px;width:24px;">✕</button>
     </div>
     <div class="form-row">
-      <label class="form-label">Color</label>
+      <div class="palette-label-row">
+        <label class="form-label" style="margin:0;">Color</label>
+        <button type="button" id="btnEditHighlighterPalette" class="palette-edit-toggle" title="Add, replace, or remove palette colors">Edit Palette</button>
+      </div>
       <div id="highlighterSwatches" class="swatches-grid"></div>
+      <div id="highlighterPaletteHint" class="palette-edit-hint">Click a swatch to replace it with the color below, or × to remove.</div>
+      <div id="highlighterPaletteEditBar" class="palette-edit-bar">
+        <button type="button" id="btnAddHighlighterSwatch" class="btn" style="height:24px;font-size:11px;flex:1;padding:0 8px;">+ Add Color</button>
+        <button type="button" id="btnResetHighlighterPalette" class="btn" style="height:24px;font-size:11px;padding:0 8px;">Reset</button>
+      </div>
       <div class="color-picker-wrap">
         <input id="highlighterColorInput" type="color" value="#fbbf24" />
         <input id="highlighterColorHex" class="input-text" type="text" value="#fbbf24" style="height:28px;flex:1;font-size:12px;" />
@@ -2070,9 +2147,33 @@
     <div class="form-row">
       <label class="form-label">
         <span>Opacity</span>
-        <span id="highlighterOpacityVal">38%</span>
+        <span id="highlighterOpacityVal">80%</span>
       </label>
-      <input id="highlighterOpacityInput" type="range" min="15" max="70" step="5" value="38" />
+      <input id="highlighterOpacityInput" type="range" min="15" max="100" step="5" value="80" />
+    </div>
+  </div>
+
+  <!-- Laser Pointer Popover -->
+  <div id="laserPopover" class="popover" style="width:248px;">
+    <div class="popover-title">
+      <span>Laser Pointer</span>
+      <button id="btnCloseLaserPopover" class="btn btn-icon" style="height:24px;width:24px;">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="palette-label-row">
+        <label class="form-label" style="margin:0;">Color</label>
+        <button type="button" id="btnEditLaserPalette" class="palette-edit-toggle" title="Add, replace, or remove palette colors">Edit Palette</button>
+      </div>
+      <div id="laserSwatches" class="swatches-grid"></div>
+      <div id="laserPaletteHint" class="palette-edit-hint">Click a swatch to replace it with the color below, or × to remove.</div>
+      <div id="laserPaletteEditBar" class="palette-edit-bar">
+        <button type="button" id="btnAddLaserSwatch" class="btn" style="height:24px;font-size:11px;flex:1;padding:0 8px;">+ Add Color</button>
+        <button type="button" id="btnResetLaserPalette" class="btn" style="height:24px;font-size:11px;padding:0 8px;">Reset</button>
+      </div>
+      <div class="color-picker-wrap">
+        <input id="laserColorInput" type="color" value="#ef4444" />
+        <input id="laserColorHex" class="input-text" type="text" value="#ef4444" style="height:28px;flex:1;font-size:12px;" />
+      </div>
     </div>
   </div>
 
@@ -2406,6 +2507,12 @@
         '#f1f5f9', '#94a3b8', '#38bdf8', '#60a5fa', '#818cf8', '#c084fc', '#f472b6',
         '#fb7185', '#fb923c', '#fbbf24', '#a3e635', '#34d399', '#2dd4bf', '#1e293b'
       ];
+      const DEFAULT_HIGHLIGHTER_SWATCHES = [
+        '#fbbf24', '#a3e635', '#38bdf8', '#f472b6', '#fb923c', '#c084fc', '#34d399'
+      ];
+      const DEFAULT_LASER_SWATCHES = [
+        '#ef4444', '#22c55e', '#38bdf8', '#facc15', '#a855f7', '#fb7185', '#ffffff'
+      ];
 
       const THEMES = {
         midnight: {
@@ -2657,10 +2764,13 @@
         tool: 'pen', // 'pen' | 'eraser' | 'select' | 'pan'
         eraserMode: 'size', // 'size' | 'stroke'
         eraserRadius: 18,
+        penSwatches: [...PEN_SWATCHES],
+        highlighterSwatches: [...DEFAULT_HIGHLIGHTER_SWATCHES],
+        laserSwatches: [...DEFAULT_LASER_SWATCHES],
         highlighter: {
           color: '#fbbf24',
           width: 18,
-          opacity: 0.38
+          opacity: 0.8
         },
         laser: {
           color: '#ef4444',
@@ -2958,7 +3068,28 @@
         highlighterWidthVal: document.getElementById('highlighterWidthVal'),
         highlighterOpacityInput: document.getElementById('highlighterOpacityInput'),
         highlighterOpacityVal: document.getElementById('highlighterOpacityVal'),
+        btnEditPenPalette: document.getElementById('btnEditPenPalette'),
+        penPaletteHint: document.getElementById('penPaletteHint'),
+        penPaletteEditBar: document.getElementById('penPaletteEditBar'),
+        btnAddPenSwatch: document.getElementById('btnAddPenSwatch'),
+        btnResetPenPalette: document.getElementById('btnResetPenPalette'),
+        btnEditHighlighterPalette: document.getElementById('btnEditHighlighterPalette'),
+        highlighterPaletteHint: document.getElementById('highlighterPaletteHint'),
+        highlighterPaletteEditBar: document.getElementById('highlighterPaletteEditBar'),
+        btnAddHighlighterSwatch: document.getElementById('btnAddHighlighterSwatch'),
+        btnResetHighlighterPalette: document.getElementById('btnResetHighlighterPalette'),
         toolLaser: document.getElementById('toolLaser'),
+        laserToolDot: document.getElementById('laserToolDot'),
+        laserPopover: document.getElementById('laserPopover'),
+        btnCloseLaserPopover: document.getElementById('btnCloseLaserPopover'),
+        laserSwatches: document.getElementById('laserSwatches'),
+        laserColorInput: document.getElementById('laserColorInput'),
+        laserColorHex: document.getElementById('laserColorHex'),
+        btnEditLaserPalette: document.getElementById('btnEditLaserPalette'),
+        laserPaletteHint: document.getElementById('laserPaletteHint'),
+        laserPaletteEditBar: document.getElementById('laserPaletteEditBar'),
+        btnAddLaserSwatch: document.getElementById('btnAddLaserSwatch'),
+        btnResetLaserPalette: document.getElementById('btnResetLaserPalette'),
         toolEraser: document.getElementById('toolEraser'),
         toolBucket: document.getElementById('toolBucket'),
         bucketModeLabel: document.getElementById('bucketModeLabel'),
@@ -3399,6 +3530,11 @@
         el.toolHighlighter.classList.toggle('active', state.tool === 'highlighter');
         el.highlighterSwatch.style.background = state.highlighter.color;
         el.toolLaser.classList.toggle('active', state.tool === 'laser');
+        if (el.laserToolDot) {
+          const lc = state.laser.color || '#ef4444';
+          el.laserToolDot.setAttribute('fill', lc);
+          el.laserToolDot.setAttribute('stroke', lc);
+        }
         if (state.tool !== 'laser' && state.laser.cursorPt) {
           state.laser.cursorPt = null;
           if (state.laser.points.length === 0) clearAllLaserOverlays();
@@ -3450,6 +3586,7 @@
         el.selectPopover.classList.remove('open');
         el.bucketPopover.classList.remove('open');
         el.highlighterPopover.classList.remove('open');
+        if (el.laserPopover) el.laserPopover.classList.remove('open');
         el.snapPopover.classList.remove('open');
         if (el.infGridPopover) el.infGridPopover.classList.remove('open');
       }
@@ -3494,22 +3631,164 @@
         pop.style.top = (rect.bottom + 8) + 'px';
       }
 
-      function renderPenSwatches(selectedColor) {
-        el.penSwatches.innerHTML = '';
-        PEN_SWATCHES.forEach((hex) => {
+      const paletteEditMode = { pen: false, highlighter: false, laser: false };
+      function normalizeHexColor(val) {
+        const s = String(val || '').trim();
+        return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toLowerCase() : null;
+      }
+      function getPaletteConfig(kind) {
+        if (kind === 'pen') {
+          return {
+            key: 'penSwatches',
+            getList: () => state.penSwatches,
+            setList: (arr) => { state.penSwatches = arr; },
+            defaults: PEN_SWATCHES,
+            container: el.penSwatches,
+            toggleBtn: el.btnEditPenPalette,
+            editBar: el.penPaletteEditBar,
+            hint: el.penPaletteHint,
+            colorInput: el.penColorInput,
+            colorHex: el.penColorHex,
+            onSelect: (hex) => {
+              el.penColorInput.value = hex;
+              el.penColorHex.value = hex;
+              applyLivePenEdit();
+            }
+          };
+        }
+        if (kind === 'highlighter') {
+          return {
+            key: 'highlighterSwatches',
+            getList: () => state.highlighterSwatches,
+            setList: (arr) => { state.highlighterSwatches = arr; },
+            defaults: DEFAULT_HIGHLIGHTER_SWATCHES,
+            container: el.highlighterSwatches,
+            toggleBtn: el.btnEditHighlighterPalette,
+            editBar: el.highlighterPaletteEditBar,
+            hint: el.highlighterPaletteHint,
+            colorInput: el.highlighterColorInput,
+            colorHex: el.highlighterColorHex,
+            onSelect: (hex) => {
+              state.highlighter.color = hex;
+              el.highlighterColorInput.value = hex;
+              el.highlighterColorHex.value = hex;
+              updateToolbarUI();
+            }
+          };
+        }
+        return {
+          key: 'laserSwatches',
+          getList: () => state.laserSwatches,
+          setList: (arr) => { state.laserSwatches = arr; },
+          defaults: DEFAULT_LASER_SWATCHES,
+          container: el.laserSwatches,
+          toggleBtn: el.btnEditLaserPalette,
+          editBar: el.laserPaletteEditBar,
+          hint: el.laserPaletteHint,
+          colorInput: el.laserColorInput,
+          colorHex: el.laserColorHex,
+          onSelect: (hex) => {
+            state.laser.color = hex;
+            el.laserColorInput.value = hex;
+            el.laserColorHex.value = hex;
+            dbSetSetting('laserColor', hex);
+            updateToolbarUI();
+            if (state.laser.cursorPt) renderLaserOverlay(state.laser.pageIdx);
+          }
+        };
+      }
+      function persistPalette(kind) {
+        const cfg = getPaletteConfig(kind);
+        dbSetSetting(cfg.key, [...cfg.getList()]);
+      }
+      function renderEditablePalette(kind, selectedColor) {
+        const cfg = getPaletteConfig(kind);
+        const list = cfg.getList();
+        const isEditing = !!paletteEditMode[kind];
+        if (cfg.toggleBtn) {
+          cfg.toggleBtn.classList.toggle('active', isEditing);
+          cfg.toggleBtn.textContent = isEditing ? 'Done' : 'Edit Palette';
+        }
+        if (cfg.editBar) cfg.editBar.classList.toggle('open', isEditing);
+        if (cfg.hint) cfg.hint.classList.toggle('open', isEditing);
+        cfg.container.innerHTML = '';
+        const selNorm = (selectedColor || '').toLowerCase();
+        list.forEach((hex, idx) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'swatch-item';
           const sw = document.createElement('button');
           sw.type = 'button';
-          sw.className = 'swatch-opt' + (hex.toLowerCase() === selectedColor.toLowerCase() ? ' selected' : '');
+          sw.className = 'swatch-opt'
+            + (hex.toLowerCase() === selNorm ? ' selected' : '')
+            + (isEditing ? ' editing' : '');
           sw.style.background = hex;
+          sw.title = isEditing ? `Replace ${hex} with current color` : hex;
           sw.addEventListener('click', () => {
-            el.penColorInput.value = hex;
-            el.penColorHex.value = hex;
-            applyLivePenEdit();
-            renderPenSwatches(hex);
+            if (isEditing) {
+              const nextHex = normalizeHexColor(cfg.colorInput.value) || normalizeHexColor(cfg.colorHex.value) || hex;
+              list[idx] = nextHex;
+              persistPalette(kind);
+              cfg.onSelect(nextHex);
+              renderEditablePalette(kind, nextHex);
+              if (kind === 'pen') renderBucketSwatches(state.bucket.color);
+            } else {
+              cfg.onSelect(hex);
+              renderEditablePalette(kind, hex);
+            }
           });
-          el.penSwatches.appendChild(sw);
+          wrap.appendChild(sw);
+          if (isEditing && list.length > 1) {
+            const rm = document.createElement('button');
+            rm.type = 'button';
+            rm.className = 'swatch-remove-btn';
+            rm.textContent = '×';
+            rm.title = `Remove ${hex}`;
+            rm.addEventListener('click', (e) => {
+              e.stopPropagation();
+              list.splice(idx, 1);
+              persistPalette(kind);
+              renderEditablePalette(kind, cfg.colorInput.value);
+              if (kind === 'pen') renderBucketSwatches(state.bucket.color);
+            });
+            wrap.appendChild(rm);
+          }
+          cfg.container.appendChild(wrap);
         });
       }
+      function bindPaletteEditControls(kind, addBtn, resetBtn) {
+        const cfg = getPaletteConfig(kind);
+        if (cfg.toggleBtn) {
+          cfg.toggleBtn.addEventListener('click', () => {
+            paletteEditMode[kind] = !paletteEditMode[kind];
+            renderEditablePalette(kind, cfg.colorInput.value);
+          });
+        }
+        if (addBtn) {
+          addBtn.addEventListener('click', () => {
+            const hex = normalizeHexColor(cfg.colorInput.value) || normalizeHexColor(cfg.colorHex.value);
+            if (!hex) return;
+            const list = cfg.getList();
+            if (!list.some(c => c.toLowerCase() === hex)) {
+              list.push(hex);
+              persistPalette(kind);
+              if (kind === 'pen') renderBucketSwatches(state.bucket.color);
+            }
+            renderEditablePalette(kind, hex);
+          });
+        }
+        if (resetBtn) {
+          resetBtn.addEventListener('click', () => {
+            cfg.setList([...cfg.defaults]);
+            persistPalette(kind);
+            renderEditablePalette(kind, cfg.colorInput.value);
+            if (kind === 'pen') renderBucketSwatches(state.bucket.color);
+          });
+        }
+      }
+      function renderPenSwatches(selectedColor) {
+        renderEditablePalette('pen', selectedColor);
+      }
+      bindPaletteEditControls('pen', el.btnAddPenSwatch, el.btnResetPenPalette);
 
       function openPenPopover(penId, anchorBtn) {
         closePopovers();
@@ -3653,7 +3932,7 @@
 
       function renderBucketSwatches(selectedColor) {
         el.bucketSwatches.innerHTML = '';
-        PEN_SWATCHES.forEach((hex) => {
+        (state.penSwatches || PEN_SWATCHES).forEach((hex) => {
           const sw = document.createElement('button');
           sw.type = 'button';
           sw.className = 'swatch-opt' + (hex.toLowerCase() === (selectedColor || '').toLowerCase() ? ' selected' : '');
@@ -3735,25 +4014,16 @@
       });
 
 
-      const HIGHLIGHTER_SWATCHES = ['#fbbf24', '#a3e635', '#38bdf8', '#f472b6', '#fb923c', '#c084fc', '#34d399'];
+      const HIGHLIGHTER_SWATCHES = DEFAULT_HIGHLIGHTER_SWATCHES;
 
       function renderHighlighterSwatches(selectedColor) {
-        el.highlighterSwatches.innerHTML = '';
-        HIGHLIGHTER_SWATCHES.forEach((hex) => {
-          const sw = document.createElement('button');
-          sw.type = 'button';
-          sw.className = 'swatch-opt' + (hex.toLowerCase() === (selectedColor || '').toLowerCase() ? ' selected' : '');
-          sw.style.background = hex;
-          sw.addEventListener('click', () => {
-            state.highlighter.color = hex;
-            el.highlighterColorInput.value = hex;
-            el.highlighterColorHex.value = hex;
-            renderHighlighterSwatches(hex);
-            updateToolbarUI();
-          });
-          el.highlighterSwatches.appendChild(sw);
-        });
+        renderEditablePalette('highlighter', selectedColor);
       }
+      function renderLaserSwatches(selectedColor) {
+        renderEditablePalette('laser', selectedColor);
+      }
+      bindPaletteEditControls('highlighter', el.btnAddHighlighterSwatch, el.btnResetHighlighterPalette);
+      bindPaletteEditControls('laser', el.btnAddLaserSwatch, el.btnResetLaserPalette);
 
       function openHighlighterPopover() {
         closePopovers();
@@ -3762,11 +4032,21 @@
         renderHighlighterSwatches(state.highlighter.color);
         el.highlighterWidthInput.value = state.highlighter.width;
         el.highlighterWidthVal.textContent = state.highlighter.width + ' px';
-        const pct = Math.round((state.highlighter.opacity ?? 0.38) * 100);
+        const pct = Math.round((state.highlighter.opacity ?? 0.8) * 100);
         el.highlighterOpacityInput.value = pct;
         el.highlighterOpacityVal.textContent = pct + '%';
         positionPopover(el.highlighterPopover, el.toolHighlighter);
         el.highlighterPopover.classList.add('open');
+      }
+
+      function openLaserPopover() {
+        closePopovers();
+        const c = normalizeHexColor(state.laser.color) || '#ef4444';
+        el.laserColorInput.value = c;
+        el.laserColorHex.value = c;
+        renderLaserSwatches(c);
+        positionPopover(el.laserPopover, el.toolLaser);
+        el.laserPopover.classList.add('open');
       }
 
       el.toolHighlighter.addEventListener('click', () => {
@@ -3800,17 +4080,44 @@
         el.highlighterWidthVal.textContent = state.highlighter.width + ' px';
       });
       el.highlighterOpacityInput.addEventListener('input', () => {
-        const pct = parseInt(el.highlighterOpacityInput.value, 10) || 38;
+        const pct = parseInt(el.highlighterOpacityInput.value, 10) || 80;
         state.highlighter.opacity = pct / 100;
         el.highlighterOpacityVal.textContent = pct + '%';
+        dbSetSetting('highlighterOpacity', state.highlighter.opacity);
       });
 
       el.toolLaser.addEventListener('click', () => {
-        state.tool = 'laser';
-        state.selectedImageId = null;
-        closePopovers();
+        if (state.tool === 'laser') {
+          if (el.laserPopover.classList.contains('open')) closePopovers();
+          else openLaserPopover();
+        } else {
+          state.tool = 'laser';
+          state.selectedImageId = null;
+          closePopovers();
+          updateToolbarUI();
+          renderActiveView();
+        }
+      });
+      el.btnCloseLaserPopover.addEventListener('click', closePopovers);
+      el.laserColorInput.addEventListener('input', () => {
+        const c = normalizeHexColor(el.laserColorInput.value) || '#ef4444';
+        state.laser.color = c;
+        el.laserColorHex.value = c;
+        dbSetSetting('laserColor', c);
         updateToolbarUI();
-        renderActiveView();
+        renderLaserSwatches(c);
+        if (state.laser.cursorPt) renderLaserOverlay(state.laser.pageIdx);
+      });
+      el.laserColorHex.addEventListener('input', () => {
+        const c = normalizeHexColor(el.laserColorHex.value);
+        if (c) {
+          state.laser.color = c;
+          el.laserColorInput.value = c;
+          dbSetSetting('laserColor', c);
+          updateToolbarUI();
+          renderLaserSwatches(c);
+          if (state.laser.cursorPt) renderLaserOverlay(state.laser.pageIdx);
+        }
       });
 
       function getLaserOverlayCanvas(pageIdx) {
@@ -3991,7 +4298,7 @@
           grad.addColorStop(0, 'rgba(255,255,255,1)');
           grad.addColorStop(0.22, color);
           grad.addColorStop(0.45, color + 'aa');
-          grad.addColorStop(1, 'rgba(239,68,68,0)');
+          grad.addColorStop(1, /^#[0-9a-fA-F]{6}$/.test(color) ? color + '00' : 'rgba(239,68,68,0)');
           ctx.fillStyle = grad;
           ctx.beginPath();
           ctx.arc(cp.x, cp.y, outerR, 0, Math.PI * 2);
@@ -10122,7 +10429,7 @@
             el.penCursor.style.width = d + 'px';
             el.penCursor.style.height = d + 'px';
             el.penCursor.style.background = hl.color;
-            el.penCursor.style.opacity = String(hl.opacity ?? 0.38);
+            el.penCursor.style.opacity = String(hl.opacity ?? 0.8);
             el.penCursor.style.borderRadius = '3px';
             el.penSizeHud.style.display = 'block';
             el.penSizeHud.style.left = (e.clientX + Math.max(24, d / 2 + 14)) + 'px';
@@ -10184,7 +10491,7 @@
               el.penCursor.style.width = d + 'px';
               el.penCursor.style.height = d + 'px';
               el.penCursor.style.background = pen.color;
-              el.penCursor.style.opacity = isHLResize ? String(pen.opacity ?? 0.38) : '1';
+              el.penCursor.style.opacity = isHLResize ? String(pen.opacity ?? 0.8) : '1';
               el.penCursor.style.borderRadius = isHLResize ? '3px' : '50%';
               el.penSizeHud.style.display = 'block';
               el.penSizeHud.style.left = (e.clientX + 24) + 'px';
@@ -10903,7 +11210,7 @@
             color: pen.color,
             width: pen.width,
             isHighlighter: isHL || undefined,
-            opacity: isHL ? (pen.opacity ?? 0.38) : undefined,
+            opacity: isHL ? (pen.opacity ?? 0.8) : undefined,
             points: [snappedPt]
           };
           if (!activeLayer.strokes) activeLayer.strokes = [];
@@ -11016,7 +11323,7 @@
             el.penCursor.style.width = d + 'px';
             el.penCursor.style.height = d + 'px';
             el.penCursor.style.background = hl.color;
-            el.penCursor.style.opacity = String(hl.opacity ?? 0.38);
+            el.penCursor.style.opacity = String(hl.opacity ?? 0.8);
             el.penCursor.style.borderRadius = '3px';
             el.penSizeHud.style.display = 'block';
             el.penSizeHud.style.left = (activePointer.clientX + Math.max(24, d / 2 + 14)) + 'px';
@@ -11071,7 +11378,7 @@
             el.penCursor.style.width = d + 'px';
             el.penCursor.style.height = d + 'px';
             el.penCursor.style.background = activePointer.pen.color;
-            el.penCursor.style.opacity = activePointer.isHL ? String(activePointer.pen.opacity ?? 0.38) : '1';
+            el.penCursor.style.opacity = activePointer.isHL ? String(activePointer.pen.opacity ?? 0.8) : '1';
             el.penCursor.style.borderRadius = activePointer.isHL ? '3px' : '50%';
             el.penSizeHud.style.display = 'block';
             el.penSizeHud.style.left = (activePointer.clientX + Math.max(24, d / 2 + 14)) + 'px';
@@ -11096,7 +11403,7 @@
               el.penCursor.style.width = d + 'px';
               el.penCursor.style.height = d + 'px';
               el.penCursor.style.background = pen.color;
-              el.penCursor.style.opacity = isHL ? String(pen.opacity ?? 0.38) : '1';
+              el.penCursor.style.opacity = isHL ? String(pen.opacity ?? 0.8) : '1';
               el.penCursor.style.borderRadius = isHL ? '3px' : '50%';
             }
             el.eraserCursor.style.display = 'none';
@@ -13647,6 +13954,29 @@
         }
         state.eraserMode = await dbGetSetting('eraserMode', 'size');
         state.eraserRadius = await dbGetSetting('eraserRadius', 18);
+        const savedPenSw = await dbGetSetting('penSwatches', null);
+        if (Array.isArray(savedPenSw) && savedPenSw.length > 0) {
+          state.penSwatches = savedPenSw.filter(c => /^#[0-9a-fA-F]{6}$/.test(String(c)));
+          if (state.penSwatches.length === 0) state.penSwatches = [...PEN_SWATCHES];
+        }
+        const savedHlSw = await dbGetSetting('highlighterSwatches', null);
+        if (Array.isArray(savedHlSw) && savedHlSw.length > 0) {
+          state.highlighterSwatches = savedHlSw.filter(c => /^#[0-9a-fA-F]{6}$/.test(String(c)));
+          if (state.highlighterSwatches.length === 0) state.highlighterSwatches = [...DEFAULT_HIGHLIGHTER_SWATCHES];
+        }
+        const savedLaserSw = await dbGetSetting('laserSwatches', null);
+        if (Array.isArray(savedLaserSw) && savedLaserSw.length > 0) {
+          state.laserSwatches = savedLaserSw.filter(c => /^#[0-9a-fA-F]{6}$/.test(String(c)));
+          if (state.laserSwatches.length === 0) state.laserSwatches = [...DEFAULT_LASER_SWATCHES];
+        }
+        const savedLaserColor = await dbGetSetting('laserColor', '#ef4444');
+        if (/^#[0-9a-fA-F]{6}$/.test(String(savedLaserColor))) {
+          state.laser.color = savedLaserColor;
+        }
+        const savedHlOpacity = await dbGetSetting('highlighterOpacity', 0.8);
+        if (typeof savedHlOpacity === 'number' && !Number.isNaN(savedHlOpacity)) {
+          state.highlighter.opacity = Math.min(1, Math.max(0.15, savedHlOpacity));
+        }
         state.pressureEnabled = await dbGetSetting('pressureEnabled', true);
         state.penOnly = await dbGetSetting('penOnly', false);
         state.showInfinitePageBorders = await dbGetSetting('showInfinitePageBorders', false);
@@ -13700,7 +14030,7 @@
       const VERSION_CACHE_KEY = 'goatnote_latest_release_cache';
       const appVersionBadge = document.getElementById('appVersionBadge');
       let latestReleaseInfo = {
-        version: 'v1.3.8',
+        version: 'v1.4.0',
         date: 'Dec 19, 2026',
         details: []
       };
