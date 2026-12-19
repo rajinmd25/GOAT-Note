@@ -63,11 +63,6 @@ Since the entire app lives inside a single `index.html` file:
 - Please keep existing `.goatnote` / `.inknote` file compatibility and local storage intact.
 
 ---
-
-## Roadmap
-
-- Native scientific calculator inspired by the **CASIO fx-991EX**
-
 ---
 
 ## Author
