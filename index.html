@@ -601,9 +601,63 @@
     .note-item:hover .note-item-del {
       opacity: 1;
     }
+    .note-item-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .note-item-rename {
+      opacity: 0.72;
+      width: 26px;
+      height: 26px;
+      border-radius: 5px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 13px;
+    }
+    .note-item:hover .note-item-rename,
+    .note-item.active .note-item-rename {
+      opacity: 1;
+    }
+    .note-item-rename:hover {
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
     .note-item-del:hover {
       background: var(--danger-dim);
       color: var(--danger);
+    }
+    @media (max-width: 900px), (hover: none), (pointer: coarse) {
+      .note-item-rename,
+      .note-item-del {
+        opacity: 1;
+      }
+    }
+    .sidebar-footer {
+      border-top: 1px solid var(--border);
+      padding: 8px 10px 10px;
+      background: rgba(255, 255, 255, 0.02);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .sidebar-footer-hint {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      text-align: center;
+      line-height: 1.3;
+    }
+    .sidebar-footer-row {
+      display: flex;
+      gap: 6px;
     }
 
     /* Folder Explorer Tree */
@@ -955,9 +1009,10 @@
     /* Selection Properties Floating Bar */
     .selection-bar {
       position: fixed;
-      top: 64px;
-      left: 50%;
-      transform: translateX(-50%);
+      top: 108px;
+      left: 16px;
+      transform: none;
+      max-width: calc(100vw - 24px);
       z-index: 45;
       background: var(--bg-panel);
       border: 1px solid var(--border-strong);
@@ -1664,7 +1719,7 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 22a5 5 0 0 1-2-4"/><path d="M7 16.93c.96.43 1.96.74 2.99.91"/><path d="M3.34 14A6.8 6.8 0 0 1 2 10c0-4.42 4.48-8 10-8s10 3.58 10 8a7.19 7.19 0 0 1-.33 2"/><path d="M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/><path d="M14.33 22h-.09a.35.35 0 0 1-.24-.32v-10a.34.34 0 0 1 .33-.34c.08 0 .15.03.21.08l7.34 6a.33.33 0 0 1-.21.59h-4.49l-2.57 3.85a.35.35 0 0 1-.28.14z"/></svg>
         </button>
         <!-- Dedicated Node / Endpoint Edit Tool -->
-        <button id="toolNodeEdit" class="btn btn-icon" title="Node / Endpoint Edit — Drag vertices or box-select multiple overlapping endpoints (snaps to geometry)">
+        <button id="toolNodeEdit" class="btn btn-icon" title="Node / Endpoint Edit — Select geometry first, then drag vertices or box-select endpoints">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="18" x2="18" y2="6"/><circle cx="6" cy="18" r="2.6" fill="currentColor"/><circle cx="18" cy="6" r="2.6" fill="none"/></svg>
         </button>
         <!-- Pan Tool -->
@@ -1751,6 +1806,10 @@
 
     <!-- Geometry Toolbar (Compact Icons) -->
     <div id="geometryToolbar" class="geometry-toolbar">
+      <button id="btnDashedPath" class="btn geo-btn" title="Dashed Path — Click to toggle, click again to adjust dash length & space">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="butt"><line x1="2" y1="12" x2="7" y2="12"/><line x1="9.5" y1="12" x2="14.5" y2="12"/><line x1="17" y1="12" x2="22" y2="12"/></svg>
+      </button>
+      <div class="divider-v" style="height:18px;"></div>
       <button id="toolLine" class="btn geo-btn" title="Line (Hold Shift to snap 15°)">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="20" x2="20" y2="4"/></svg>
       </button>
@@ -1865,6 +1924,13 @@
           <button id="btnReconnectFolder" class="btn btn-primary" style="height:26px; font-size:11px; display:none; width:100%;">Reconnect Saved Folder</button>
         </div>
         <div id="notesList" class="notes-list"></div>
+        <div id="sidebarFooter" class="sidebar-footer">
+          <div id="sidebarFooterHint" class="sidebar-footer-hint">Browser Storage · Back up notes regularly</div>
+          <div class="sidebar-footer-row">
+            <button id="btnSidebarImport" type="button" class="btn btn-surface" style="flex:1; height:30px; font-size:12px; padding:0 8px;" title="Import backup file (.goatnote / .inknote / .json)">Import</button>
+            <button id="btnSidebarExport" type="button" class="btn btn-primary" style="flex:1; height:30px; font-size:12px; padding:0 8px;" title="Export all notes as a backup file">Export</button>
+          </div>
+        </div>
       </aside>
 
       <!-- Main Viewport -->
@@ -2050,6 +2116,21 @@
       <input id="selOpacityInput" type="range" min="10" max="100" step="5" value="45" style="width:68px;" />
       <span id="selOpacityVal" style="min-width:30px;">45%</span>
     </label>
+    <div id="selDashWrap" style="display:none;align-items:center;gap:5px;font-size:12px;color:var(--text-secondary);">
+      <button id="btnSelDashToggle" type="button" class="btn" style="height:26px;padding:0 8px;font-size:11.5px;font-weight:600;" title="Toggle between Solid and Dashed">Solid</button>
+      <div id="selDashSliders" style="display:none;align-items:center;gap:5px;">
+        <label style="display:flex;align-items:center;gap:3px;" title="Dash length (px)">
+          Dash
+          <input id="selDashLenInput" type="range" min="2" max="60" step="1" value="10" style="width:52px;" />
+          <span id="selDashLenVal" style="min-width:20px;font-size:11px;">10</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:3px;" title="Space between dashes (px)">
+          Gap
+          <input id="selDashGapInput" type="range" min="2" max="60" step="1" value="6" style="width:52px;" />
+          <span id="selDashGapVal" style="min-width:20px;font-size:11px;">6</span>
+        </label>
+      </div>
+    </div>
     <div style="display:flex;align-items:center;gap:3px;" title="Rotate Selection">
       <button id="btnSelRotCCW" type="button" class="btn btn-icon" style="height:26px;width:26px;font-size:13px;" title="Rotate -15° (CCW)">⟲</button>
       <button id="btnSelRotCW" type="button" class="btn btn-icon" style="height:26px;width:26px;font-size:13px;" title="Rotate +15° (CW)">⟳</button>
@@ -2174,6 +2255,37 @@
         <input id="laserColorInput" type="color" value="#ef4444" />
         <input id="laserColorHex" class="input-text" type="text" value="#ef4444" style="height:28px;flex:1;font-size:12px;" />
       </div>
+    </div>
+  </div>
+
+  <!-- Dashed Path Popover -->
+  <div id="dashedPopover" class="popover" style="width:248px;">
+    <div class="popover-title">
+      <span>Dashed Path</span>
+      <button id="btnCloseDashedPopover" class="btn btn-icon" style="height:24px;width:24px;">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="segmented">
+        <button type="button" id="btnDashedOff" class="segmented-btn active">Off</button>
+        <button type="button" id="btnDashedOn" class="segmented-btn">On</button>
+      </div>
+    </div>
+    <div class="form-row">
+      <label class="form-label">
+        <span>Dash Length</span>
+        <span id="dashLengthVal">10 px</span>
+      </label>
+      <input id="dashLengthInput" type="range" min="2" max="60" step="1" value="10" />
+    </div>
+    <div class="form-row">
+      <label class="form-label">
+        <span>Space / Gap</span>
+        <span id="dashGapVal">6 px</span>
+      </label>
+      <input id="dashGapInput" type="range" min="2" max="60" step="1" value="6" />
+    </div>
+    <div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border);display:flex;align-items:center;">
+      <div id="dashPreviewLine" style="width:100%;height:0;border-top:2.5px dashed var(--text-primary);"></div>
     </div>
   </div>
 
@@ -2790,6 +2902,9 @@
         },
         theme: 'midnight',
         pressureEnabled: true,
+        dashedPath: false,
+        dashLength: 10,
+        dashGap: 6,
         penOnly: false,
         zoom: 1,
         panX: 0,
@@ -3028,6 +3143,14 @@
         btnExportCurrentNote: document.getElementById('btnExportCurrentNote'),
         btnExportAllNotes: document.getElementById('btnExportAllNotes'),
         btnImportBackup: document.getElementById('btnImportBackup'),
+        btnSidebarImport: document.getElementById('btnSidebarImport'),
+        btnSidebarExport: document.getElementById('btnSidebarExport'),
+        sidebarFooter: document.getElementById('sidebarFooter'),
+        sidebarFooterHint: document.getElementById('sidebarFooterHint'),
+        mobileBackupWarnBackdrop: document.getElementById('mobileBackupWarnBackdrop'),
+        btnCloseMobileBackupWarn: document.getElementById('btnCloseMobileBackupWarn'),
+        btnMobileWarnContinue: document.getElementById('btnMobileWarnContinue'),
+        btnMobileWarnExport: document.getElementById('btnMobileWarnExport'),
         importBackupFileInput: document.getElementById('importBackupFileInput'),
         btnDoneSettingsModal: document.getElementById('btnDoneSettingsModal'),
         btnOpenPdf: document.getElementById('btnOpenPdf'),
@@ -3103,6 +3226,13 @@
         selOpacityWrap: document.getElementById('selOpacityWrap'),
         selOpacityInput: document.getElementById('selOpacityInput'),
         selOpacityVal: document.getElementById('selOpacityVal'),
+        selDashWrap: document.getElementById('selDashWrap'),
+        btnSelDashToggle: document.getElementById('btnSelDashToggle'),
+        selDashSliders: document.getElementById('selDashSliders'),
+        selDashLenInput: document.getElementById('selDashLenInput'),
+        selDashLenVal: document.getElementById('selDashLenVal'),
+        selDashGapInput: document.getElementById('selDashGapInput'),
+        selDashGapVal: document.getElementById('selDashGapVal'),
         toolLine: document.getElementById('toolLine'),
         toolArrow: document.getElementById('toolArrow'),
         geoArrowModeWrap: document.getElementById('geoArrowModeWrap'),
@@ -3187,6 +3317,16 @@
         themePopover: document.getElementById('themePopover'),
         btnCloseThemePopover: document.getElementById('btnCloseThemePopover'),
         themeList: document.getElementById('themeList'),
+        btnDashedPath: document.getElementById('btnDashedPath'),
+        dashedPopover: document.getElementById('dashedPopover'),
+        btnCloseDashedPopover: document.getElementById('btnCloseDashedPopover'),
+        btnDashedOff: document.getElementById('btnDashedOff'),
+        btnDashedOn: document.getElementById('btnDashedOn'),
+        dashLengthInput: document.getElementById('dashLengthInput'),
+        dashLengthVal: document.getElementById('dashLengthVal'),
+        dashGapInput: document.getElementById('dashGapInput'),
+        dashGapVal: document.getElementById('dashGapVal'),
+        dashPreviewLine: document.getElementById('dashPreviewLine'),
         btnPressure: document.getElementById('btnPressure'),
         btnPenOnly: document.getElementById('btnPenOnly'),
         btnInfinitePageBorders: document.getElementById('btnInfinitePageBorders'),
@@ -3419,8 +3559,18 @@
         }, 4000);
       }
 
-      window.addEventListener('beforeunload', () => {
+      function isMobileOrTablet() {
+        return /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent)
+          || (navigator.maxTouchPoints > 1 && window.innerWidth <= 1180)
+          || window.innerWidth <= 900;
+      }
+
+      window.addEventListener('beforeunload', (e) => {
         if (pendingSaveNote) flushPendingSave();
+        if (isMobileOrTablet() && !state.fsRootHandle && Array.isArray(state.notes) && state.notes.length > 0) {
+          e.preventDefault();
+          e.returnValue = 'Your notes are stored in browser storage (IndexedDB). Back up before closing if needed.';
+        }
       });
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden' && pendingSaveNote) flushPendingSave();
@@ -3524,6 +3674,7 @@
         el.btnSelectBox.classList.toggle('active', state.selectMode !== 'lasso');
         el.btnSelectLasso.classList.toggle('active', state.selectMode === 'lasso');
         el.toolNodeEdit.classList.toggle('active', state.tool === 'node-edit');
+        if (el.selectionBar) updateSelectionBar();
         el.toolPan.classList.toggle('active', state.tool === 'pan');
         el.toolText.classList.toggle('active', state.tool === 'text');
         el.toolLatex.classList.toggle('active', state.tool === 'latex');
@@ -3546,6 +3697,9 @@
         el.btnEraserModeSize.classList.toggle('active', state.eraserMode === 'size');
         el.btnEraserModeStroke.classList.toggle('active', state.eraserMode === 'stroke');
         el.eraserRadiusLabel.textContent = state.eraserMode === 'stroke' ? 'Hit Radius' : 'Size (Radius)';
+        if (el.btnDashedPath) el.btnDashedPath.classList.toggle('active', !!state.dashedPath);
+        if (el.btnDashedOn) el.btnDashedOn.classList.toggle('active', !!state.dashedPath);
+        if (el.btnDashedOff) el.btnDashedOff.classList.toggle('active', !state.dashedPath);
         el.btnPressure.classList.toggle('active', state.pressureEnabled);
         el.btnPenOnly.classList.toggle('active', state.penOnly);
         if (el.btnInfinitePageBorders) {
@@ -3587,6 +3741,7 @@
         el.bucketPopover.classList.remove('open');
         el.highlighterPopover.classList.remove('open');
         if (el.laserPopover) el.laserPopover.classList.remove('open');
+        if (el.dashedPopover) el.dashedPopover.classList.remove('open');
         el.snapPopover.classList.remove('open');
         if (el.infGridPopover) el.infGridPopover.classList.remove('open');
       }
@@ -4348,13 +4503,96 @@
         });
       }
       el.btnCloseSelectPopover.addEventListener('click', closePopovers);
+      function getNodeEditTargetStrokeIds(pageIdx) {
+        const ids = new Set();
+        if (state.selection && state.selection.pageIdx === pageIdx && Array.isArray(state.selection.items)) {
+          for (const it of state.selection.items) {
+            if (it && it.kind === 'stroke') ids.add(it.id);
+          }
+        }
+        return ids;
+      }
+
+      function updateDashPreview() {
+        if (!el.dashPreviewLine) return;
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="8"><line x1="0" y1="4" x2="220" y2="4" stroke="${getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim() || '#f1f5f9'}" stroke-width="2.5" stroke-dasharray="${state.dashLength} ${state.dashGap}"/></svg>`;
+        el.dashPreviewLine.style.borderTop = 'none';
+        el.dashPreviewLine.style.height = '8px';
+        el.dashPreviewLine.style.background = `url("data:image/svg+xml,${encodeURIComponent(svg)}") left center / auto 8px repeat-x`;
+      }
+      function openDashedPopover() {
+        closePopovers();
+        if (el.dashLengthInput) el.dashLengthInput.value = state.dashLength;
+        if (el.dashLengthVal) el.dashLengthVal.textContent = state.dashLength + ' px';
+        if (el.dashGapInput) el.dashGapInput.value = state.dashGap;
+        if (el.dashGapVal) el.dashGapVal.textContent = state.dashGap + ' px';
+        updateDashPreview();
+        positionPopover(el.dashedPopover, el.btnDashedPath);
+        el.dashedPopover.classList.add('open');
+      }
+      if (el.btnDashedPath) {
+        el.btnDashedPath.addEventListener('click', () => {
+          if (state.dashedPath) {
+            if (el.dashedPopover.classList.contains('open')) closePopovers();
+            else openDashedPopover();
+          } else {
+            state.dashedPath = true;
+            dbSetSetting('dashedPath', true);
+            updateToolbarUI();
+            openDashedPopover();
+          }
+        });
+        el.btnDashedPath.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          openDashedPopover();
+        });
+      }
+      if (el.btnCloseDashedPopover) el.btnCloseDashedPopover.addEventListener('click', closePopovers);
+      if (el.btnDashedOff) {
+        el.btnDashedOff.addEventListener('click', () => {
+          state.dashedPath = false;
+          dbSetSetting('dashedPath', false);
+          updateToolbarUI();
+          showToast('Dashed path OFF', 1200);
+        });
+      }
+      if (el.btnDashedOn) {
+        el.btnDashedOn.addEventListener('click', () => {
+          state.dashedPath = true;
+          dbSetSetting('dashedPath', true);
+          updateToolbarUI();
+          showToast('Dashed path ON', 1200);
+        });
+      }
+      if (el.dashLengthInput) {
+        el.dashLengthInput.addEventListener('input', () => {
+          state.dashLength = Math.max(2, parseInt(el.dashLengthInput.value, 10) || 10);
+          if (el.dashLengthVal) el.dashLengthVal.textContent = state.dashLength + ' px';
+          dbSetSetting('dashLength', state.dashLength);
+          updateDashPreview();
+        });
+      }
+      if (el.dashGapInput) {
+        el.dashGapInput.addEventListener('input', () => {
+          state.dashGap = Math.max(2, parseInt(el.dashGapInput.value, 10) || 6);
+          if (el.dashGapVal) el.dashGapVal.textContent = state.dashGap + ' px';
+          dbSetSetting('dashGap', state.dashGap);
+          updateDashPreview();
+        });
+      }
+
       el.toolNodeEdit.addEventListener('click', () => {
+        const activeNote = getActiveNote();
+        const curPageIdx = state.selection ? state.selection.pageIdx : (activeNote ? (state.activePageIndex || 0) : 0);
+        const targetIds = getNodeEditTargetStrokeIds(curPageIdx);
         state.tool = 'node-edit';
-        clearSelection();
         state.selectedNodes = [];
         closePopovers();
         updateToolbarUI();
         renderActiveView();
+        if (targetIds.size === 0) {
+          showToast('Select a geometry item first, then use Node Edit.');
+        }
       });
       [
         ['btnSelectBox', 'box'],
@@ -4501,12 +4739,14 @@
         return nodes;
       }
 
-      function findNearestEditableNode(activeLayer, pt, maxDist) {
+      function findNearestEditableNode(activeLayer, pt, maxDist, allowedIds = null) {
         if (!activeLayer || !activeLayer.strokes) return null;
+        if (allowedIds && allowedIds.size === 0) return null;
         let best = null;
         let bestDist = maxDist;
         for (let si = activeLayer.strokes.length - 1; si >= 0; si--) {
           const st = activeLayer.strokes[si];
+          if (allowedIds && !allowedIds.has(st.id)) continue;
           const nodes = getStrokeEditableNodes(st);
           for (const n of nodes) {
             const d = Math.hypot(pt.x - n.x, pt.y - n.y);
@@ -4574,9 +4814,62 @@
         };
       }
 
+      function positionSelectionBar() {
+        if (!el.selectionBar || !el.selectionBar.classList.contains('open')) return;
+        const note = getActiveNote();
+        if (!note || !state.selection || state.selection.items.length === 0 || state.tool === 'node-edit') {
+          return;
+        }
+        const pageIdx = state.selection.pageIdx;
+        const page = note.pages[pageIdx];
+        if (!page) return;
+        const b = getSelectionBounds(page);
+        if (!b) return;
+        const isInfinite = note.mode === 'infinite';
+        const canvas = isInfinite
+          ? el.infiniteCanvas
+          : el.pageScrollArea.querySelector(`canvas.draw-canvas[data-page-index="${pageIdx}"]`);
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        let sx, sy, sw, sh;
+        if (isInfinite) {
+          sx = rect.left + (b.x * state.zoom + state.panX);
+          sy = rect.top + (b.y * state.zoom + state.panY);
+          sw = b.w * state.zoom;
+          sh = b.h * state.zoom;
+        } else {
+          const lw = parseFloat(canvas.dataset.logicalW) || (page.w || note.pageConfig?.w || 794);
+          const lh = parseFloat(canvas.dataset.logicalH) || (page.h || note.pageConfig?.h || 1123);
+          const scaleX = rect.width / lw;
+          const scaleY = rect.height / lh;
+          sx = rect.left + b.x * scaleX;
+          sy = rect.top + b.y * scaleY;
+          sw = b.w * scaleX;
+          sh = b.h * scaleY;
+        }
+        const barW = el.selectionBar.offsetWidth || 320;
+        const barH = el.selectionBar.offsetHeight || 40;
+        const geoToolbar = document.getElementById('geometryToolbar');
+        const minTop = (geoToolbar ? geoToolbar.getBoundingClientRect().bottom : 56) + 8;
+
+        let left = sx + sw / 2 - barW / 2;
+        left = Math.max(12, Math.min(window.innerWidth - barW - 12, left));
+
+        // Prefer placing right above the selection box (clearing the rotate handle)
+        let top = sy - barH - 42;
+        if (top < minTop) {
+          // Flip below the selection box if too close to the toolbar
+          top = sy + sh + 14;
+        }
+        top = Math.max(minTop, Math.min(window.innerHeight - barH - 12, top));
+
+        el.selectionBar.style.left = Math.round(left) + 'px';
+        el.selectionBar.style.top = Math.round(top) + 'px';
+      }
+
       function updateSelectionBar() {
         const note = getActiveNote();
-        if (!note || !state.selection || state.selection.items.length === 0) {
+        if (!note || !state.selection || state.selection.items.length === 0 || state.tool === 'node-edit') {
           el.selectionBar.classList.remove('open');
           return;
         }
@@ -4609,6 +4902,27 @@
           el.selOpacityWrap.style.display = 'none';
         }
 
+        if (el.selDashWrap) {
+          const hasStrokes = objs.strokes.length > 0;
+          el.selDashWrap.style.display = hasStrokes ? 'flex' : 'none';
+          if (hasStrokes) {
+            const firstDashed = objs.strokes.find(s => !!s.dash);
+            const anyDashed = !!firstDashed;
+            if (el.btnSelDashToggle) {
+              el.btnSelDashToggle.textContent = anyDashed ? 'Dashed' : 'Solid';
+              el.btnSelDashToggle.classList.toggle('active', anyDashed);
+            }
+            if (el.selDashSliders) el.selDashSliders.style.display = anyDashed ? 'flex' : 'none';
+            if (anyDashed) {
+              const dl = Math.round(firstDashed.dash.len || 10);
+              const dg = Math.round(firstDashed.dash.gap || 6);
+              if (el.selDashLenInput) el.selDashLenInput.value = dl;
+              if (el.selDashLenVal) el.selDashLenVal.textContent = dl;
+              if (el.selDashGapInput) el.selDashGapInput.value = dg;
+              if (el.selDashGapVal) el.selDashGapVal.textContent = dg;
+            }
+          }
+        }
         if (objs.strokes.length > 0) {
           el.selColorInput.value = objs.strokes[0].color;
           el.selSizeInput.value = Math.round(objs.strokes[0].width * 10) / 10;
@@ -4632,10 +4946,14 @@
         if (el.selSizeInput) el.selSizeInput.disabled = lsBar.allLocked;
         if (el.selFontSelect) el.selFontSelect.disabled = lsBar.allLocked;
         if (el.selOpacityInput) el.selOpacityInput.disabled = lsBar.allLocked;
+        if (el.btnSelDashToggle) el.btnSelDashToggle.disabled = lsBar.allLocked;
+        if (el.selDashLenInput) el.selDashLenInput.disabled = lsBar.allLocked;
+        if (el.selDashGapInput) el.selDashGapInput.disabled = lsBar.allLocked;
         if (el.btnSelRotCCW) el.btnSelRotCCW.disabled = lsBar.allLocked;
         if (el.btnSelRotCW) el.btnSelRotCW.disabled = lsBar.allLocked;
         if (el.btnSelDelete) el.btnSelDelete.disabled = lsBar.allLocked;
         el.selectionBar.classList.add('open');
+        positionSelectionBar();
       }
 
       function getSelectionLockState(page) {
@@ -5201,6 +5519,7 @@
         const closed = tool === 'shape-rect' || tool === 'shape-triangle' || tool === 'shape-right-triangle' || tool === 'shape-polygon';
         if (closed && pts.length > 1) pts.pop();
         const strokeObj = { id: uid('st'), color, width, points: pts, sharp, closed, _bbox: null };
+        if (state.dashedPath) strokeObj.dash = { len: state.dashLength, gap: state.dashGap };
         if (tool === 'shape-circle') {
           strokeObj.geoCenter = { x: x0, y: y0 };
           strokeObj.geoRadius = Math.hypot(dx, dy);
@@ -7420,6 +7739,55 @@
         renderActiveView();
       });
 
+      if (el.btnSelDashToggle) {
+        el.btnSelDashToggle.addEventListener('click', () => {
+          const note = getActiveNote();
+          const pageIdx = state.selection?.pageIdx;
+          const page = note?.pages[pageIdx];
+          if (!page || getSelectionLockState(page).allLocked) return;
+          const strokes = (getSelectedObjects(page).strokes || []).filter(s => !s.locked);
+          if (strokes.length === 0) return;
+          pushUndoSnapshot();
+          const anyDashed = strokes.some(s => !!s.dash);
+          if (anyDashed) {
+            strokes.forEach(s => { delete s.dash; delete s.dotted; });
+          } else {
+            const dl = Math.max(2, state.dashLength || 10);
+            const dg = Math.max(2, state.dashGap || 6);
+            strokes.forEach(s => { s.dash = { len: dl, gap: dg }; delete s.dotted; });
+          }
+          scheduleSave();
+          updateSelectionBar();
+          requestAnimationFrame(positionSelectionBar);
+          renderSinglePage(pageIdx);
+        });
+      }
+      const applySelDashParam = (commit) => {
+        const note = getActiveNote();
+        const pageIdx = state.selection?.pageIdx;
+        const page = note?.pages[pageIdx];
+        if (!page || getSelectionLockState(page).allLocked) return;
+        const strokes = (getSelectedObjects(page).strokes || []).filter(s => !s.locked);
+        if (strokes.length === 0) return;
+        const dl = Math.max(2, Math.min(60, parseInt(el.selDashLenInput?.value, 10) || 10));
+        const dg = Math.max(2, Math.min(60, parseInt(el.selDashGapInput?.value, 10) || 6));
+        if (el.selDashLenVal) el.selDashLenVal.textContent = dl;
+        if (el.selDashGapVal) el.selDashGapVal.textContent = dg;
+        strokes.forEach(s => { s.dash = { len: dl, gap: dg }; delete s.dotted; });
+        if (commit) scheduleSave();
+        scheduleSelPageRender(pageIdx);
+      };
+      if (el.selDashLenInput) {
+        el.selDashLenInput.addEventListener('pointerdown', () => pushUndoSnapshot());
+        el.selDashLenInput.addEventListener('input', () => applySelDashParam(false));
+        el.selDashLenInput.addEventListener('change', () => applySelDashParam(true));
+      }
+      if (el.selDashGapInput) {
+        el.selDashGapInput.addEventListener('pointerdown', () => pushUndoSnapshot());
+        el.selDashGapInput.addEventListener('input', () => applySelDashParam(false));
+        el.selDashGapInput.addEventListener('change', () => applySelDashParam(true));
+      }
+
       el.selOpacityInput.addEventListener('input', () => {
         const note = getActiveNote();
         const pageIdx = state.selection?.pageIdx;
@@ -7660,6 +8028,7 @@
         const connected = !!state.fsRootHandle;
         el.btnNewFolder.style.display = connected ? 'inline-flex' : 'none';
         el.btnRefreshTree.style.display = connected ? 'inline-flex' : 'none';
+        if (el.sidebarFooter) el.sidebarFooter.style.display = connected ? 'none' : 'flex';
         if (connected) {
           el.folderNameLabel.textContent = '📁 ' + state.fsRootHandle.name;
           el.btnOpenFolder.textContent = 'Change';
@@ -7823,7 +8192,9 @@
 
       function openRenameModal(itemNode) {
         renameTargetCtx = itemNode;
-        el.renameModalTitle.textContent = itemNode.kind === 'directory' ? 'Rename Folder' : 'Rename File';
+        el.renameModalTitle.textContent = itemNode.kind === 'directory'
+          ? 'Rename Folder'
+          : (itemNode.kind === 'browser-note' ? 'Rename Note' : 'Rename File');
         el.inputRenameTarget.value = itemNode.name;
         el.renameModalBackdrop.classList.add('open');
         setTimeout(() => {
@@ -7854,6 +8225,20 @@
             item.layer.name = newName;
             scheduleSave();
             renderLayersPanel();
+          }
+          closeRenameModal();
+          return;
+        }
+        if (item.kind === 'browser-note') {
+          const newName = el.inputRenameTarget.value.trim();
+          if (newName && item.note) {
+            item.note.title = newName;
+            item.note.updatedAt = Date.now();
+            await dbPutNote(item.note);
+            if (el.noteTitleInput && state.activeNoteId === item.note.id) {
+              el.noteTitleInput.value = newName;
+            }
+            renderNotesList();
           }
           closeRenameModal();
           return;
@@ -8076,12 +8461,19 @@
               <div class="note-item-name"></div>
               <div class="note-item-meta"><span>${modeText}</span><span>•</span><span>${formatTime(note.updatedAt)}</span></div>
             </div>
-            <button class="note-item-del" title="Delete Note">✕</button>
+            <div class="note-item-actions">
+              <button class="note-item-rename" type="button" title="Rename Note">✎</button>
+              <button class="note-item-del" type="button" title="Delete Note">✕</button>
+            </div>
           `;
           item.querySelector('.note-item-name').textContent = note.title || 'Untitled Note';
           item.addEventListener('click', (e) => {
-            if (e.target.closest('.note-item-del')) return;
+            if (e.target.closest('.note-item-del') || e.target.closest('.note-item-rename')) return;
             openNote(note.id);
+          });
+          item.querySelector('.note-item-rename').addEventListener('click', (e) => {
+            e.stopPropagation();
+            openRenameModal({ kind: 'browser-note', note, name: note.title || 'Untitled Note' });
           });
           item.querySelector('.note-item-del').addEventListener('click', (e) => {
             e.stopPropagation();
@@ -8727,6 +9119,13 @@
         }
         ctx.strokeStyle = stroke.color;
         ctx.fillStyle = stroke.color;
+        if (stroke.dash) {
+          ctx.lineCap = 'butt';
+          ctx.setLineDash([Math.max(1, stroke.dash.len || 10), Math.max(1, stroke.dash.gap || 6)]);
+        } else if (stroke.dotted) {
+          const dotGap = Math.max(4, stroke.width * 2.2);
+          ctx.setLineDash([0.1, dotGap]);
+        }
 
         if (pts.length === 1) {
           const r = Math.max(0.6, (stroke.width * (pts[0].p ?? 0.6)) / 2);
@@ -8738,6 +9137,33 @@
         }
 
         if (stroke.sharp) {
+          if (stroke.dash || stroke.dotted) {
+            const arrowInfo = detectArrowStrokeInfo(stroke);
+            if (arrowInfo) {
+              ctx.lineWidth = stroke.width;
+              // Shaft stays dashed
+              ctx.beginPath();
+              ctx.moveTo(arrowInfo.x0, arrowInfo.y0);
+              ctx.lineTo(arrowInfo.x1, arrowInfo.y1);
+              ctx.stroke();
+              // Arrowheads are always solid
+              ctx.setLineDash([]);
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              ctx.beginPath();
+              if (arrowInfo.mode === 'both' && pts.length >= 8) {
+                ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[1].x, pts[1].y); ctx.lineTo(pts[2].x, pts[2].y);
+                ctx.moveTo(pts[5].x, pts[5].y); ctx.lineTo(pts[6].x, pts[6].y); ctx.lineTo(pts[7].x, pts[7].y);
+              } else if (arrowInfo.mode === 'middle' && pts.length >= 7) {
+                ctx.moveTo(pts[2].x, pts[2].y); ctx.lineTo(pts[3].x, pts[3].y); ctx.lineTo(pts[4].x, pts[4].y);
+              } else if (pts.length >= 5) {
+                ctx.moveTo(pts[2].x, pts[2].y); ctx.lineTo(pts[3].x, pts[3].y); ctx.lineTo(pts[4].x, pts[4].y);
+              }
+              ctx.stroke();
+              ctx.restore();
+              return;
+            }
+          }
           ctx.lineWidth = stroke.width;
           ctx.lineJoin = stroke.closed ? 'miter' : 'round';
           ctx.beginPath();
@@ -9048,6 +9474,87 @@
         return out;
       }
 
+      const TEXT_URL_REGEX = /(https?:\/\/[^\s]+|www\.[^\s]+)/gi;
+      function normalizeLinkUrl(raw) {
+        const cleaned = String(raw || '').replace(/[.,;:!?)]+$/, '');
+        if (!cleaned) return '';
+        return /^https?:\/\//i.test(cleaned) ? cleaned : 'https://' + cleaned;
+      }
+      function splitTextLineLinks(line) {
+        const segs = [];
+        let last = 0;
+        TEXT_URL_REGEX.lastIndex = 0;
+        let m;
+        while ((m = TEXT_URL_REGEX.exec(line)) !== null) {
+          const raw = m[0];
+          const trimmed = raw.replace(/[.,;:!?)]+$/, '');
+          const start = m.index;
+          if (start > last) segs.push({ text: line.slice(last, start), url: null });
+          if (trimmed) {
+            segs.push({ text: trimmed, url: normalizeLinkUrl(trimmed) });
+          }
+          const trail = raw.slice(trimmed.length);
+          if (trail) segs.push({ text: trail, url: null });
+          last = start + raw.length;
+        }
+        if (last < line.length) segs.push({ text: line.slice(last), url: null });
+        if (segs.length === 0) segs.push({ text: line, url: null });
+        return segs;
+      }
+      function layoutTextLinks(ctx, txt) {
+        const links = [];
+        if (!txt || !txt.text || !/(https?:\/\/|www\.)/i.test(txt.text)) return links;
+        ctx.save();
+        const fontSize = txt.fontSize || 20;
+        const fontFamily = txt.fontFamily || 'sans-serif';
+        ctx.font = `${fontSize}px ${fontFamily}`;
+        const lineH = fontSize * 1.3;
+        const padX = 4;
+        const padY = 2;
+        const w = txt.w || txt._w || 380;
+        const h = txt.h || txt._h || 200;
+        const wrappedLines = wrapTextLines(ctx, txt.text, Math.max(8, w - padX * 2));
+        for (let i = 0; i < wrappedLines.length; i++) {
+          const ly = txt.y + padY + i * lineH;
+          if (ly > txt.y + h) break;
+          let cx = txt.x + padX;
+          const segs = splitTextLineLinks(wrappedLines[i]);
+          for (const seg of segs) {
+            const sw = ctx.measureText(seg.text).width;
+            if (seg.url && sw > 0) {
+              const x0 = Math.max(txt.x, cx);
+              const x1 = Math.min(txt.x + w, cx + sw);
+              if (x1 > x0) {
+                links.push({ url: seg.url, x: x0, y: ly, w: x1 - x0, h: Math.min(lineH, Math.max(0, txt.y + h - ly)) });
+              }
+            }
+            cx += sw;
+          }
+        }
+        ctx.restore();
+        return links;
+      }
+      function findTextLinkAtPoint(page, pt) {
+        if (!page || !pt) return null;
+        ensurePageLayers(page);
+        const meas = document.createElement('canvas').getContext('2d');
+        for (let li = page.layers.length - 1; li >= 0; li--) {
+          const layer = page.layers[li];
+          if (layer.visible === false || !layer.texts) continue;
+          for (let ti = layer.texts.length - 1; ti >= 0; ti--) {
+            const txt = layer.texts[ti];
+            if (!txt || !txt.text) continue;
+            const links = layoutTextLinks(meas, txt);
+            for (const lk of links) {
+              if (pt.x >= lk.x && pt.x <= lk.x + lk.w && pt.y >= lk.y && pt.y <= lk.y + lk.h) {
+                return lk;
+              }
+            }
+          }
+        }
+        return null;
+      }
+
       function drawTextObject(ctx, txt) {
         ctx.save();
         const fontSize = txt.fontSize || 20;
@@ -9077,11 +9584,37 @@
         ctx.rect(txt.x, txt.y, txt.w, txt.h);
         ctx.clip();
 
+        const baseColor = txt.color || '#f1f5f9';
+        const linkColor = '#38bdf8';
         const wrappedLines = wrapTextLines(ctx, txt.text, Math.max(8, txt.w - padX * 2));
         for (let i = 0; i < wrappedLines.length; i++) {
           const ly = txt.y + padY + i * lineH;
           if (ly > txt.y + txt.h) break;
-          ctx.fillText(wrappedLines[i], txt.x + padX, ly);
+          const line = wrappedLines[i];
+          if (/(https?:\/\/|www\.)/i.test(line)) {
+            let cx = txt.x + padX;
+            const segs = splitTextLineLinks(line);
+            for (const seg of segs) {
+              const sw = ctx.measureText(seg.text).width;
+              if (seg.url) {
+                ctx.fillStyle = linkColor;
+                ctx.fillText(seg.text, cx, ly);
+                ctx.strokeStyle = linkColor;
+                ctx.lineWidth = Math.max(1, fontSize * 0.06);
+                ctx.beginPath();
+                ctx.moveTo(cx, ly + fontSize * 1.06);
+                ctx.lineTo(cx + sw, ly + fontSize * 1.06);
+                ctx.stroke();
+              } else {
+                ctx.fillStyle = baseColor;
+                ctx.fillText(seg.text, cx, ly);
+              }
+              cx += sw;
+            }
+          } else {
+            ctx.fillStyle = baseColor;
+            ctx.fillText(line, txt.x + padX, ly);
+          }
         }
         ctx.restore();
       }
@@ -9190,14 +9723,16 @@
         }
         if (!skipGeoInstruments) drawGeometryInstruments(ctx, isInfinite);
 
-        // Node / Endpoint Edit handles & box-selection overlay
+        // Node / Endpoint Edit handles & box-selection overlay (selected geometry only)
         if (state.tool === 'node-edit') {
           const activeL = getActiveLayer(page);
           const zN = isInfinite ? state.zoom : 1;
-          if (activeL && activeL.visible !== false && activeL.strokes) {
+          const targetStrokeIds = getNodeEditTargetStrokeIds(pageIdx);
+          if (activeL && activeL.visible !== false && activeL.strokes && targetStrokeIds.size > 0) {
             const rN = 4.6 / zN;
             ctx.save();
             for (const st of activeL.strokes) {
+              if (!targetStrokeIds.has(st.id)) continue;
               const nodes = getStrokeEditableNodes(st);
               for (const n of nodes) {
                 const isCurveHandle = (n.mode === 'move-curve');
@@ -9585,7 +10120,7 @@
         } // end unified z-order render loop
 
         // Unified Selection Bounding Box & 4 Corner Control Points (hidden on PDF export)
-        if (!forExport && !selDragSkipSet && state.selection && state.selection.pageIdx === pageIdx && state.selection.items.length > 0) {
+        if (!forExport && !selDragSkipSet && state.tool !== 'node-edit' && state.selection && state.selection.pageIdx === pageIdx && state.selection.items.length > 0) {
           const b = getSelectionBounds(page);
           if (b) {
             const z = isInfinite ? state.zoom : 1;
@@ -10108,6 +10643,7 @@
       }
 
       function renderActiveView() {
+        if (el.selectionBar && el.selectionBar.classList.contains('open')) requestAnimationFrame(positionSelectionBar);
         const note = getActiveNote();
         if (!note) return;
         if (note.mode === 'infinite') {
@@ -10377,6 +10913,18 @@
             return;
           }
 
+          // Ctrl/Cmd + Click opens any hyperlinked URL in a text box (works with any active tool)
+          if (e.button === 0 && (e.ctrlKey || e.metaKey)) {
+            const linkPt = getCanvasPoint(canvas, e, isInfinite);
+            const lk = findTextLinkAtPoint(page, linkPt);
+            if (lk && lk.url) {
+              e.preventDefault();
+              e.stopPropagation();
+              window.open(lk.url, '_blank', 'noopener');
+              return;
+            }
+          }
+
           canvas.setPointerCapture(e.pointerId);
 
           // Middle mouse button or Space+Drag or Pan Tool
@@ -10526,6 +11074,7 @@
                   id: uid('st'),
                   color: pen.color,
                   width: pen.width,
+                  dash: state.dashedPath ? { len: state.dashLength, gap: state.dashGap } : undefined,
                   points: [{ x: comp.cx + comp.radius * Math.cos(a0), y: comp.cy + comp.radius * Math.sin(a0), p: 0.5 }],
                   geoCenter: { x: comp.cx, y: comp.cy },
                   geoRadius: comp.radius,
@@ -10539,6 +11088,10 @@
                   pageIdx,
                   startAngle: a0,
                   lastAngle: a0,
+                  sweepOffset: 0,
+                  minSweep: 0,
+                  maxSweep: 0,
+                  isFullCircle: false,
                   angleOffset: a0 - apexPtrAng,
                   stroke: newStroke,
                   hasCache: true
@@ -11044,10 +11597,15 @@
             return;
           }
 
-          // Dedicated Node / Endpoint Edit tool (single drag, multi-node drag, & box selection)
+          // Dedicated Node / Endpoint Edit tool (works on geometry selected by main Select tool first)
           if (state.tool === 'node-edit') {
             const hitScale = isInfinite ? state.zoom : 1;
-            const hit = findNearestEditableNode(activeLayer, pt, 14 / hitScale);
+            const targetStrokeIds = getNodeEditTargetStrokeIds(pageIdx);
+            if (targetStrokeIds.size === 0) {
+              showToast('Select a geometry item first, then use Node Edit.');
+              return;
+            }
+            const hit = findNearestEditableNode(activeLayer, pt, 14 / hitScale, targetStrokeIds);
             if (hit) {
               const alreadySelected = state.selectedNodesPageIdx === pageIdx &&
                 state.selectedNodes.some(sn => sn.strokeId === hit.stroke.id && sn.idx === hit.node.idx);
@@ -11211,6 +11769,7 @@
             width: pen.width,
             isHighlighter: isHL || undefined,
             opacity: isHL ? (pen.opacity ?? 0.8) : undefined,
+            dash: state.dashedPath ? { len: state.dashLength, gap: state.dashGap } : undefined,
             points: [snappedPt]
           };
           if (!activeLayer.strokes) activeLayer.strokes = [];
@@ -12026,18 +12585,48 @@
               let delta = ang - activePointer.lastAngle;
               while (delta > Math.PI) delta -= Math.PI * 2;
               while (delta < -Math.PI) delta += Math.PI * 2;
-              const steps = Math.max(1, Math.ceil(Math.abs(delta) / 0.08));
-              for (let i = 1; i <= steps; i++) {
-                const a = activePointer.lastAngle + (delta * i) / steps;
-                activePointer.stroke.points.push({
-                  x: compass.cx + compass.radius * Math.cos(a),
-                  y: compass.cy + compass.radius * Math.sin(a),
-                  p: 0.5
-                });
-              }
               activePointer.lastAngle = ang;
+              activePointer.sweepOffset += delta;
               compass.angle = ang;
-              activePointer.stroke._bbox = null;
+
+              if (!activePointer.isFullCircle) {
+                let nextMin = Math.min(activePointer.minSweep, activePointer.sweepOffset);
+                let nextMax = Math.max(activePointer.maxSweep, activePointer.sweepOffset);
+                const fullSpan = Math.PI * 2;
+                let reachedFull = false;
+                if (nextMax - nextMin >= fullSpan) {
+                  reachedFull = true;
+                  if (activePointer.sweepOffset >= activePointer.maxSweep) {
+                    nextMax = nextMin + fullSpan;
+                  } else {
+                    nextMin = nextMax - fullSpan;
+                  }
+                }
+                const expanded = (nextMin < activePointer.minSweep - 1e-6) || (nextMax > activePointer.maxSweep + 1e-6);
+                if (expanded) {
+                  activePointer.minSweep = nextMin;
+                  activePointer.maxSweep = nextMax;
+                  const span = nextMax - nextMin;
+                  const isClosedCircle = reachedFull || span >= fullSpan - 1e-4;
+                  const steps = Math.max(1, Math.ceil(span / 0.08));
+                  const pts = [];
+                  const endIdx = isClosedCircle ? steps - 1 : steps;
+                  for (let i = 0; i <= endIdx; i++) {
+                    const a = activePointer.startAngle + nextMin + (span * i) / steps;
+                    pts.push({
+                      x: compass.cx + compass.radius * Math.cos(a),
+                      y: compass.cy + compass.radius * Math.sin(a),
+                      p: 0.5
+                    });
+                  }
+                  if (isClosedCircle) {
+                    pts.push({ x: pts[0].x, y: pts[0].y, p: 0.5 });
+                    activePointer.isFullCircle = true;
+                  }
+                  activePointer.stroke.points = pts;
+                  activePointer.stroke._bbox = null;
+                }
+              }
               if (activePointer.hasCache) {
                 renderGeoOverlayFromCache(canvas, isInfinite, activePointer.stroke);
               } else {
@@ -12414,9 +13003,11 @@
             const y2 = Math.max(activePointer.startY, activePointer.curY);
             const pg = note.pages[activePointer.pageIdx];
             const activeL = pg ? getActiveLayer(pg) : null;
-            if (activeL && (x2 - x1 > 2 || y2 - y1 > 2)) {
+            const targetStrokeIds = getNodeEditTargetStrokeIds(activePointer.pageIdx);
+            if (activeL && targetStrokeIds.size > 0 && (x2 - x1 > 2 || y2 - y1 > 2)) {
               const picked = activePointer.additive ? [...state.selectedNodes] : [];
               for (const st of (activeL.strokes || [])) {
+                if (!targetStrokeIds.has(st.id)) continue;
                 const nodes = getStrokeEditableNodes(st);
                 for (const n of nodes) {
                   if (n.x >= x1 && n.x <= x2 && n.y >= y1 && n.y <= y2) {
@@ -13241,8 +13832,43 @@
         return bytes;
       }
 
+      function collectPagePdfLinks(ctx, page, originX, originY, worldW, worldH, ptW, ptH) {
+        const out = [];
+        if (!page || !worldW || !worldH) return out;
+        ensurePageLayers(page);
+        const sx = ptW / worldW;
+        const sy = ptH / worldH;
+        for (const layer of page.layers) {
+          if (layer.visible === false || !layer.texts) continue;
+          for (const txt of layer.texts) {
+            const links = layoutTextLinks(ctx, txt);
+            for (const lk of links) {
+              const x1 = (lk.x - originX) * sx;
+              const x2 = (lk.x + lk.w - originX) * sx;
+              const y2 = ptH - (lk.y - originY) * sy;
+              const y1 = ptH - (lk.y + lk.h - originY) * sy;
+              if (x2 <= 0 || x1 >= ptW || y2 <= 0 || y1 >= ptH) continue;
+              out.push({
+                url: lk.url,
+                rect: [
+                  Math.max(0, x1),
+                  Math.max(0, y1),
+                  Math.min(ptW, x2),
+                  Math.min(ptH, y2)
+                ]
+              });
+            }
+          }
+        }
+        return out;
+      }
+
+      function escapePdfUri(uri) {
+        return String(uri || '').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+      }
+
       function buildPdfFromJpegPages(jpegPages) {
-        // jpegPages: [{ bytes: Uint8Array, pxW, pxH, ptW, ptH }]
+        // jpegPages: [{ bytes: Uint8Array, pxW, pxH, ptW, ptH, links?: [{ url, rect:[x1,y1,x2,y2] }] }]
         const enc = new TextEncoder();
         const chunks = [];
         let offset = 0;
@@ -13258,12 +13884,15 @@
 
         pushStr('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
 
-        // Object 1: Catalog, Object 2: Pages
         const pageCount = jpegPages.length;
-        const pageObjIds = [];
-        for (let i = 0; i < pageCount; i++) {
-          pageObjIds.push(3 + i * 3);
-        }
+        let nextObjId = 3;
+        const pagePlans = jpegPages.map((p) => {
+          const pageId = nextObjId++;
+          const imgId = nextObjId++;
+          const contentId = nextObjId++;
+          const annotIds = (p.links || []).map(() => nextObjId++);
+          return { p, pageId, imgId, contentId, annotIds };
+        });
 
         // Obj 1: Catalog
         offsets[1] = offset;
@@ -13271,20 +13900,20 @@
 
         // Obj 2: Pages
         offsets[2] = offset;
-        pushStr(`2 0 obj\n<< /Type /Pages /Kids [${pageObjIds.map(id => id + ' 0 R').join(' ')}] /Count ${pageCount} >>\nendobj\n`);
+        pushStr(`2 0 obj\n<< /Type /Pages /Kids [${pagePlans.map(pl => pl.pageId + ' 0 R').join(' ')}] /Count ${pageCount} >>\nendobj\n`);
 
-        for (let i = 0; i < pageCount; i++) {
-          const p = jpegPages[i];
-          const pageId = 3 + i * 3;
-          const imgId = pageId + 1;
-          const contentId = pageId + 2;
+        for (const pl of pagePlans) {
+          const { p, pageId, imgId, contentId, annotIds } = pl;
+          const annotsEntry = annotIds.length > 0
+            ? ` /Annots [${annotIds.map(id => id + ' 0 R').join(' ')}]`
+            : '';
 
           // Page object
           offsets[pageId] = offset;
           pushStr(
             `${pageId} 0 obj\n` +
             `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${p.ptW.toFixed(2)} ${p.ptH.toFixed(2)}] ` +
-            `/Resources << /XObject << /Im0 ${imgId} 0 R >> >> /Contents ${contentId} 0 R >>\n` +
+            `/Resources << /XObject << /Im0 ${imgId} 0 R >> >> /Contents ${contentId} 0 R${annotsEntry} >>\n` +
             `endobj\n`
           );
 
@@ -13302,10 +13931,23 @@
           const streamStr = `q\n${p.ptW.toFixed(2)} 0 0 ${p.ptH.toFixed(2)} 0 0 cm\n/Im0 Do\nQ\n`;
           offsets[contentId] = offset;
           pushStr(`${contentId} 0 obj\n<< /Length ${streamStr.length} >>\nstream\n${streamStr}endstream\nendobj\n`);
+
+          // Link annotations (clickable in exported PDFs!)
+          (p.links || []).forEach((lk, idx) => {
+            const aid = annotIds[idx];
+            const [x1, y1, x2, y2] = lk.rect;
+            offsets[aid] = offset;
+            pushStr(
+              `${aid} 0 obj\n` +
+              `<< /Type /Annot /Subtype /Link /Rect [${x1.toFixed(2)} ${y1.toFixed(2)} ${x2.toFixed(2)} ${y2.toFixed(2)}] ` +
+              `/Border [0 0 0] /A << /Type /Action /S /URI /URI (${escapePdfUri(lk.url)}) >> >>\n` +
+              `endobj\n`
+            );
+          });
         }
 
         const xrefStart = offset;
-        const totalObjs = 3 + pageCount * 3;
+        const totalObjs = nextObjId;
         pushStr(`xref\n0 ${totalObjs}\n0000000000 65535 f \n`);
         for (let i = 1; i < totalObjs; i++) {
           pushStr(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
@@ -13470,7 +14112,8 @@
             ctx.scale(renderScale, renderScale);
             renderPageContent(ctx, note, page, pw, ph, false, 0, true);
             const jpgUrl = off.toDataURL('image/jpeg', 0.92);
-            jpegPages.push({ bytes: dataUrlToUint8Array(jpgUrl), pxW, pxH, ptW, ptH });
+            const links = collectPagePdfLinks(ctx, page, 0, 0, pw, ph, ptW, ptH);
+            jpegPages.push({ bytes: dataUrlToUint8Array(jpgUrl), pxW, pxH, ptW, ptH, links });
           }
         } else if (infiniteMode === 'split') {
           const page = ensurePageLayers(note.pages[0]);
@@ -13502,7 +14145,8 @@
             drawInfiniteSceneForExport(ctx, page);
             ctx.restore();
             const jpgUrl = off.toDataURL('image/jpeg', 0.92);
-            jpegPages.push({ bytes: dataUrlToUint8Array(jpgUrl), pxW, pxH, ptW, ptH });
+            const links = collectPagePdfLinks(ctx, page, originX, originY, infW, infH, ptW, ptH);
+            jpegPages.push({ bytes: dataUrlToUint8Array(jpgUrl), pxW, pxH, ptW, ptH, links });
           }
         } else {
           // Infinite mode (single page): compute bounding box across all visible layers
@@ -13539,12 +14183,14 @@
           drawInfiniteSceneForExport(ctx, page);
 
           const jpgUrl = off.toDataURL('image/jpeg', 0.92);
+          const links = collectPagePdfLinks(ctx, page, minX, minY, worldW, worldH, worldW * 0.75, worldH * 0.75);
           jpegPages.push({
             bytes: dataUrlToUint8Array(jpgUrl),
             pxW,
             pxH,
             ptW: worldW * 0.75,
-            ptH: worldH * 0.75
+            ptH: worldH * 0.75,
+            links
           });
         }
 
@@ -13756,6 +14402,7 @@
       });
 
       window.addEventListener('resize', () => {
+        positionSelectionBar();
         if (getActiveNote()?.mode === 'infinite') {
           resizeInfiniteCanvas();
         }
@@ -13842,7 +14489,35 @@
       }
 
       if (el.btnImportBackup && el.importBackupFileInput) {
-        el.btnImportBackup.addEventListener('click', () => {
+        if (el.btnSidebarImport && el.importBackupFileInput) {
+        el.btnSidebarImport.addEventListener('click', () => {
+          el.importBackupFileInput.value = '';
+          el.importBackupFileInput.click();
+        });
+      }
+      if (el.btnSidebarExport && el.btnExportAllNotes) {
+        el.btnSidebarExport.addEventListener('click', () => {
+          el.btnExportAllNotes.click();
+        });
+      }
+      if (el.mobileBackupWarnBackdrop) {
+        const closeMobileWarn = () => {
+          el.mobileBackupWarnBackdrop.classList.remove('open');
+          try { sessionStorage.setItem('goatnote_mobile_warn_seen', '1'); } catch {}
+        };
+        if (el.btnCloseMobileBackupWarn) el.btnCloseMobileBackupWarn.addEventListener('click', closeMobileWarn);
+        if (el.btnMobileWarnContinue) el.btnMobileWarnContinue.addEventListener('click', closeMobileWarn);
+        if (el.btnMobileWarnExport && el.btnExportAllNotes) {
+          el.btnMobileWarnExport.addEventListener('click', () => {
+            el.btnExportAllNotes.click();
+            closeMobileWarn();
+          });
+        }
+        el.mobileBackupWarnBackdrop.addEventListener('click', (e) => {
+          if (e.target === el.mobileBackupWarnBackdrop) closeMobileWarn();
+        });
+      }
+      el.btnImportBackup.addEventListener('click', () => {
           el.importBackupFileInput.value = '';
           el.importBackupFileInput.click();
         });
@@ -13978,6 +14653,11 @@
           state.highlighter.opacity = Math.min(1, Math.max(0.15, savedHlOpacity));
         }
         state.pressureEnabled = await dbGetSetting('pressureEnabled', true);
+        state.dashedPath = await dbGetSetting('dashedPath', false);
+        const savedDashLen = await dbGetSetting('dashLength', 10);
+        if (typeof savedDashLen === 'number' && !Number.isNaN(savedDashLen)) state.dashLength = Math.max(2, Math.min(60, savedDashLen));
+        const savedDashGap = await dbGetSetting('dashGap', 6);
+        if (typeof savedDashGap === 'number' && !Number.isNaN(savedDashGap)) state.dashGap = Math.max(2, Math.min(60, savedDashGap));
         state.penOnly = await dbGetSetting('penOnly', false);
         state.showInfinitePageBorders = await dbGetSetting('showInfinitePageBorders', false);
         state.infinitePagePreset = await dbGetSetting('infinitePagePreset', 'A4');
@@ -14009,6 +14689,17 @@
         const sorted = [...state.notes].sort((a, b) => b.updatedAt - a.updatedAt);
         updateToolbarUI();
         openNote(sorted[0].id);
+        if (isMobileOrTablet() && !state.fsRootHandle && el.mobileBackupWarnBackdrop) {
+          let seen = false;
+          try { seen = sessionStorage.getItem('goatnote_mobile_warn_seen') === '1'; } catch {}
+          if (!seen) {
+            setTimeout(() => {
+              if (!state.fsRootHandle && el.mobileBackupWarnBackdrop) {
+                el.mobileBackupWarnBackdrop.classList.add('open');
+              }
+            }, 600);
+          }
+        }
       }
 
       const updateModalBackdrop = document.getElementById('updateModalBackdrop');
@@ -14141,5 +14832,22 @@
       maybeShowUpdateModal();
     })();
   </script>
+  <!-- Mobile/Tablet IndexedDB Backup Warning Modal (Non-blocking) -->
+  <div id="mobileBackupWarnBackdrop" class="modal-backdrop">
+    <div class="modal" style="max-width:380px;">
+      <div class="modal-header">
+        <h2 class="modal-title">Back Up Your Notes</h2>
+        <button id="btnCloseMobileBackupWarn" class="btn btn-icon" type="button">✕</button>
+      </div>
+      <div style="font-size:13px; color:var(--text-secondary); line-height:1.55; margin-bottom:14px;">
+        On phones and tablets, notes are stored in your browser's temporary storage (<strong>IndexedDB</strong>). Clearing browser data or running low on device storage can erase them.<br/><br/>
+        Consider exporting a backup using the <strong>Export</strong> button at the bottom-left of the sidebar before closing. You can still close anytime without backing up.
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button id="btnMobileWarnContinue" type="button" class="btn btn-surface" style="height:32px; font-size:12.5px; padding:0 12px;">Continue / Close</button>
+        <button id="btnMobileWarnExport" type="button" class="btn btn-primary" style="height:32px; font-size:12.5px; padding:0 12px;">Export Backup</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
