@@ -402,7 +402,8 @@
 
       <div class="callout callout-warn">
         <p><strong>⚠️ Important Notice for Mobile &amp; Tablet Users</strong></p>
-        <p>The GOAT Note is built and optimized primarily for <strong>PC/desktop browsers</strong> (Windows, macOS, Linux — <strong>Chrome</strong> or <strong>Edge</strong> recommended). On phones and tablets, local folder sync (<code>.goatnote</code> direct folder saving) is not supported by most browsers, toolbar space may feel cramped, and keyboard shortcuts or some stylus hover behaviors may be limited. For the best experience, use a desktop or laptop browser.</p>
+        <p>The GOAT Note is built and optimized primarily for <strong>PC/desktop browsers</strong> (Windows, macOS, Linux — <strong>Chrome</strong> or <strong>Edge</strong> recommended). On phones and tablets, local folder sync (<code>.goatnote</code> direct folder saving) is not supported by most browsers, toolbar space may feel cramped, and keyboard shortcuts or some stylus hover behaviors may be limited.</p>
+        <p><strong>Browser Storage (IndexedDB) &amp; Backups:</strong> Without a connected PC folder, your notes are saved inside your browser's temporary storage (<strong>IndexedDB</strong>). Clearing browser cache/site data or running low on device storage can erase those notes. Use the visible <strong>Import</strong> and <strong>Export</strong> buttons at the <strong>bottom-left of the Explorer sidebar</strong> to back up and restore your notes regularly. On phones and tablets, the app also displays a backup reminder before you leave or close the page—it never forces you to stay, so you can export a backup or close anytime.</p>
       </div>
 
       <!-- 1. GETTING STARTED -->
@@ -420,7 +421,7 @@
           </div>
           <div class="card">
             <h4>Check What's New</h4>
-            <p>Click the version badge (e.g., <code>v1.3.8</code>) in the top-left corner anytime to view the latest app update notes.</p>
+            <p>Click the version badge in the top-left corner anytime to view the latest app update notes.</p>
           </div>
         </div>
       </section>
@@ -441,10 +442,10 @@
         <h2>3. Pens, Highlighter &amp; Ink</h2>
         <p>The top toolbar holds your customizable pen slots, a highlighter, a pressure toggle, and palm rejection for drawing tablets.</p>
         <ul>
-          <li><strong>Custom Pens:</strong> Click any pen button to draw. Click the <em>active</em> pen again to edit its color and thickness. Click <strong>+</strong> to add a new pen slot.</li>
+          <li><strong>Custom Pens &amp; Editable Color Palettes:</strong> Click any pen button to draw, or click the <em>active</em> pen again to edit its color and thickness. Click <strong>Edit Palette</strong> inside the Pen, Highlighter, or Laser color menu to add, replace, remove, or reset swatches—your custom palettes stay saved automatically. Click <strong>+</strong> to add a new pen slot.</li>
           <li><strong>Quick Numpad Switching:</strong> Press <kbd>Numpad 1</kbd>–<kbd>9</kbd> to switch to pens 1–9, and <kbd>Numpad 0</kbd> for pen 10.</li>
           <li><strong>Quick Resize:</strong> Hold <kbd>Alt</kbd> + drag on the canvas to resize the active pen width on the fly.</li>
-          <li><strong>Highlighter:</strong> Click the Highlighter button to activate, and click it again to customize color, opacity, and size. Highlighters automatically render <strong>under strokes and geometry components</strong> and <strong>over any images beneath them</strong> so your writing always stays crisp and readable.</li>
+          <li><strong>Highlighter:</strong> Click the Highlighter button to activate, and click it again to customize color, opacity (up to <strong>100%</strong>, <strong>80%</strong> by default), and size. Highlighters automatically render <strong>under strokes and geometry components</strong> and <strong>over any images beneath them</strong> so your writing always stays crisp and readable.</li>
           <li><strong>Stylus Pressure Sensitivity:</strong> Toggle the wave/curve icon in the top-right bar to enable or disable pressure-based line thickness for drawing tablets and pens.</li>
           <li><strong>Palm Rejection (Stylus Only):</strong> Toggle the nib icon in the top-right bar to ignore finger/palm touch drawing while still allowing stylus and mouse input.</li>
         </ul>
@@ -460,7 +461,7 @@
               <li><strong>Whole-Stroke Mode:</strong> Removes an entire stroke the moment the eraser touches it.</li>
             </ul>
           </li>
-          <li><strong>Laser Pointer:</strong> Draws a glowing temporary presentation trail that fades away automatically—perfect for teaching, screen sharing, or explaining diagrams without leaving permanent ink.</li>
+          <li><strong>Laser Pointer:</strong> Draws a glowing temporary presentation trail that fades away automatically—perfect for teaching, screen sharing, or explaining diagrams without leaving permanent ink. Click the <em>active</em> Laser button again to open its editable color palette and change the pointer color.</li>
           <li><strong>Paint Bucket (<kbd>G</kbd>):</strong> Click enclosed regions to fill them. Click the active Paint Bucket button again to choose between <strong>Solid Fill</strong> and <strong>Hatching</strong> patterns.</li>
         </ul>
       </section>
@@ -471,7 +472,7 @@
         <ul>
           <li><strong>Select / Box Select (<kbd>V</kbd>):</strong> Click any object to select it, or drag a rectangle around multiple items (strokes, geometry, text, equations, images, fills, and dimensions).</li>
           <li><strong>Lasso Select:</strong> Use the dedicated Lasso button right beside Select to draw a freeform loop around exactly the items you want to grab.</li>
-          <li><strong>Move, Resize &amp; Rotate:</strong> Drag inside a selection to move it, drag the corner handles to resize, or drag the top circular rotation handle to rotate freely (also use the selection bar's <strong>Rotate -15°</strong> and <strong>Rotate +15°</strong> buttons).</li>
+          <li><strong>Move, Resize &amp; Rotate:</strong> Drag inside a selection to move it, drag the corner handles to resize, or drag the top circular rotation handle to rotate freely. A compact floating selection menu appears directly above the selection box (flipping below if near the top toolbar) with color, size, <strong>Solid / Dashed</strong> toggle, live <strong>Dash</strong> and <strong>Gap</strong> sliders for dashed strokes, <strong>Rotate -15° / +15°</strong>, and <strong>Delete</strong>.</li>
           <li><strong>Undo &amp; Redo:</strong> Use the toolbar arrows or press <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd>.</li>
           <li><strong>Delete:</strong> Select one or more objects and press <kbd>Delete</kbd> or <kbd>Backspace</kbd>.</li>
         </ul>
@@ -480,8 +481,12 @@
       <!-- 6. GEOMETRY & DRAFTING TOOLS -->
       <section id="geometry-tools">
         <h2>6. Geometry &amp; Drafting Tools</h2>
-        <p>The second toolbar row gives you precision CAD-inspired shapes, virtual instruments, snapping, trimming, and dimensioning right next to your handwriting.</p>
+        <p>The second toolbar row gives you precision CAD-inspired shapes, dashed-line drawing, virtual instruments, snapping, trimming, and dimensioning right next to your handwriting.</p>
         <div class="grid">
+          <div class="card">
+            <h4>Dashed Path</h4>
+            <p>Click the dashed-line button at the far left of the geometry toolbar to toggle dashed drawing for pens, highlighters, shapes, arrows, and compass arcs. Click it again while on to adjust <strong>Dash Length</strong> and <strong>Space / Gap</strong> with a live preview. Arrowheads always remain solid.</p>
+          </div>
           <div class="card">
             <h4>Line &amp; Arrow</h4>
             <p>Hold <kbd>Shift</kbd> to snap to 15° angles. Choose arrow style: <strong>End</strong> (one-sided), <strong>Both Ends</strong> (double-sided), or <strong>Middle</strong> arrowhead.</p>
@@ -503,7 +508,7 @@
         <h3 id="geo-instruments">Virtual Ruler &amp; Compass</h3>
         <ul>
           <li><strong>Ruler:</strong> Shows live <code>cm/mm</code> markings, can be resized and rotated, snaps to endpoints and intersections, and includes lock buttons to freeze the <strong>Angle</strong> or <strong>Length</strong> so they can only be changed by typing exact values.</li>
-          <li><strong>Compass:</strong> Drag the <strong>red pin</strong> to place the center, drag the <strong>blue tip</strong> to set the radius and snap to geometry, and drag the <strong>green top</strong> to sweep a crisp arc or full circle.</li>
+          <li><strong>Compass:</strong> Drag the <strong>red pin</strong> to place the center, drag the <strong>blue tip</strong> to set the radius and snap to geometry, and drag the <strong>green top</strong> to sweep a crisp arc or full circle. Sweeping past 360° or dragging backward in a single hold never overlaps or doubles up the arc.</li>
         </ul>
 
         <h3 id="dim-tools">Dimensioning Tools</h3>
@@ -516,7 +521,7 @@
         <h3 id="trim-node">Quick Trim &amp; Node / Endpoint Edit</h3>
         <ul>
           <li><strong>Quick Trim (AutoCAD-style):</strong> Hover to preview the highlighted segment between intersections, then click or drag across segments to trim them cleanly.</li>
-          <li><strong>Node / Endpoint Edit:</strong> Drag individual vertices, endpoints, or curve handles—or drag a box to select multiple overlapping endpoints at once. Snap guides help you align and extend lines along their exact original angle.</li>
+          <li><strong>Node / Endpoint Edit:</strong> First select the geometry item(s) you want to edit using the main <strong>Select</strong> tool, then click <strong>Node Edit</strong>. The selection bounding box hides while you're in Node Edit so you can drag vertices, endpoints, or curve handles cleanly (or box-select multiple overlapping endpoints on the selected items). Snap guides help you align and extend lines along their exact original angle, and switching back restores the bounding box.</li>
         </ul>
       </section>
 
@@ -524,7 +529,7 @@
       <section id="rich-content">
         <h2>7. Text, LaTeX, Images &amp; Graphs</h2>
         <ul>
-          <li><strong>Text Box (<kbd>T</kbd>):</strong> Click or drag on the canvas to place an editable text box. Double-click any existing text box to edit it later.</li>
+          <li><strong>Text Box (<kbd>T</kbd>) &amp; Hyperlinks:</strong> Click or drag on the canvas to place an editable text box, and double-click any existing box to edit it. Any <code>https://</code>, <code>http://</code>, or <code>www.</code> link you type is automatically underlined and highlighted—hold <kbd>Ctrl</kbd> (or <kbd>Cmd</kbd> on Mac) and click the link with any tool active to open it in a new tab. Exported PDFs keep those links clickable too.</li>
           <li><strong>LaTeX Equations (<kbd>M</kbd>):</strong> Opens the equation editor powered by MathJax. Type LaTeX syntax and click the checkmark (or press <kbd>Enter</kbd>) to render sharp SVG math right on your canvas.</li>
           <li><strong>Images:</strong> Click the Image button in the top bar to pick a file from your PC, or simply paste directly from your clipboard with <kbd>Ctrl</kbd>+<kbd>V</kbd>.</li>
           <li><strong>Insert Graph:</strong> Click the Graph tool on the geometry toolbar to plot functions, equations, and point tables directly onto your note. Click a placed graph with the Select tool (double-click) to edit it anytime.</li>
@@ -538,7 +543,8 @@
         <ul>
           <li><strong>Local Folder Sync (Chrome / Edge Desktop):</strong> Connect a folder on your PC to save and organize real folders and <code>.goatnote</code> files directly on your drive. Use the folder toolbar to create subfolders, refresh the tree, or open Folder Settings.</li>
           <li><strong>File Compatibility:</strong> Notes save as <code>.goatnote</code> files. Legacy <code>.inknote</code> and <code>.json</code> files are automatically recognized when opening or importing.</li>
-          <li><strong>Renaming &amp; Deleting:</strong> Hover any folder or file in the sidebar and click the pencil icon (<code>✎</code>) to rename or <code>✕</code> to delete. Omitting the extension when renaming automatically keeps the original extension.</li>
+          <li><strong>Renaming &amp; Deleting:</strong> Click the pencil icon (<code>✎</code>) to rename or <code>✕</code> to delete any note, folder, or file—both in <strong>Browser Storage</strong> (where buttons stay visible on phones/tablets) and in connected PC folders. Omitting the extension when renaming a file automatically keeps the original extension.</li>
+          <li><strong>Bottom-Left Import &amp; Export (Browser Storage):</strong> When no local PC folder is connected, clearly visible <strong>Import</strong> and <strong>Export</strong> buttons sit at the bottom-left of the Explorer sidebar along with an IndexedDB backup reminder. Once you connect a PC folder on desktop, that footer hides automatically.</li>
           <li><strong>Open PDF:</strong> Click <strong>Open PDF</strong> in the sidebar to import any multi-page PDF and annotate directly on top of its pages.</li>
           <li><strong>Export PDF:</strong> Click the blue Export icon in the top-right corner to export your note as a clean PDF.</li>
           <li><strong>Quiet Auto-Save:</strong> Edits automatically save after a short pause (about 4 seconds of idle time), and any pending changes are automatically flushed when you hide or close the tab.</li>
@@ -579,6 +585,7 @@
             <tr><td><kbd>Shift</kbd> (with shapes/lines)</td><td>Snap angle to 15° or lock Square/Circle/Equilateral</td></tr>
             <tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd></td><td>Undo / Redo</td></tr>
             <tr><td><kbd>Ctrl</kbd> + <kbd>V</kbd></td><td>Paste image from clipboard</td></tr>
+            <tr><td><kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + Click (on link)</td><td>Open a hyperlinked URL in a text box (works with any tool)</td></tr>
             <tr><td><kbd>Ctrl</kbd> + Scroll</td><td>Zoom in / out</td></tr>
             <tr><td><kbd>Delete</kbd> / <kbd>Backspace</kbd></td><td>Delete selected objects</td></tr>
           </tbody>
