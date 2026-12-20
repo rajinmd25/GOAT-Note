@@ -10,16 +10,9 @@ A free, offline-first, single-file note-taking and technical geometry web app bu
 
 ---
 
-> ### ⚠️ Note for Mobile & Tablet Users
-> **The GOAT Note is currently designed and optimized for PC/desktop browsers** (Windows, macOS, Linux — Chrome or Edge recommended).
->
-> On phones and tablets:
-> - **Local folder sync** (`.goatnote` direct folder saving) is **not supported** by most mobile browsers.
-> - **Screen layout & toolbar space** are tuned for desktop monitors and may feel cramped or overlap on small screens.
-> - **Keyboard shortcuts** (like `Numpad` pen switching and `Space` pan) and some hover/stylus behaviors may not work as expected.
->
-> You can still open the link to view or try it out, but for the best experience please use a **desktop or laptop browser**.
-
+ <p><strong>⚠️ Important Notice for Mobile &amp; Tablet Users</strong></p>
+        <p>The GOAT Note is built and optimized primarily for <strong>PC/desktop browsers</strong> (Windows, macOS, Linux — <strong>Chrome</strong> or <strong>Edge</strong> recommended). On phones and tablets, local folder sync (<code>.goatnote</code> direct folder saving) is not supported by most browsers, toolbar space may feel cramped, and keyboard shortcuts or some stylus hover behaviors may be limited.</p>
+        <p><strong>Browser Storage (IndexedDB) &amp; Backups:</strong> Without a connected PC folder, your notes are saved inside your browser's temporary storage (<strong>IndexedDB</strong>). Clearing browser cache/site data or running low on device storage can erase those notes. Use the visible <strong>Import</strong> and <strong>Export</strong> buttons at the <strong>bottom-left of the Explorer sidebar</strong> to back up and restore your notes regularly. On phones and tablets, the app also displays a backup reminder before you leave or close the page—it never forces you to stay, so you can export a backup or close anytime.</p>
 ---
 
 ## Features
