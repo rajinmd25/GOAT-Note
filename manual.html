@@ -470,9 +470,9 @@
       <section id="selection-editing">
         <h2>5. Selection &amp; Editing</h2>
         <ul>
-          <li><strong>Select / Box Select (<kbd>V</kbd>):</strong> Click any object to select it, or drag a rectangle around multiple items (strokes, geometry, text, equations, images, fills, and dimensions).</li>
+          <li><strong>Select / Box Select (<kbd>V</kbd>):</strong> Click any object to select it, or drag a rectangle around multiple items (strokes, geometry, text, equations, images, fills, and dimensions). Box selection follows AutoCAD direction rules: drag <strong>left to right</strong> (solid blue window box) to select only items completely inside the box, or drag <strong>right to left</strong> (dashed green crossing box) to select everything the box touches or crosses.</li>
           <li><strong>Lasso Select:</strong> Use the dedicated Lasso button right beside Select to draw a freeform loop around exactly the items you want to grab.</li>
-          <li><strong>Move, Resize &amp; Rotate:</strong> Drag inside a selection to move it, drag the corner handles to resize, or drag the top circular rotation handle to rotate freely. A compact floating selection menu appears directly above the selection box (flipping below if near the top toolbar) with color, size, <strong>Solid / Dashed</strong> toggle, live <strong>Dash</strong> and <strong>Gap</strong> sliders for dashed strokes, <strong>Rotate -15° / +15°</strong>, and <strong>Delete</strong>.</li>
+          <li><strong>Move, Copy, Resize &amp; Rotate:</strong> Drag inside a selection to move it, hold <kbd>Alt</kbd> and drag to duplicate and move copies while keeping the originals in place, drag the corner handles to resize, or drag the top circular rotation handle to rotate freely. A compact floating selection menu appears directly above the selection box (flipping below if near the top toolbar) with color, size, <strong>Solid / Dashed</strong> toggle, live <strong>Dash</strong> and <strong>Gap</strong> sliders for dashed strokes, <strong>Rotate -15° / +15°</strong>, and <strong>Delete</strong>.</li>
           <li><strong>Undo &amp; Redo:</strong> Use the toolbar arrows or press <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd>.</li>
           <li><strong>Delete:</strong> Select one or more objects and press <kbd>Delete</kbd> or <kbd>Backspace</kbd>.</li>
         </ul>
@@ -530,7 +530,7 @@
         <h2>7. Text, LaTeX, Images &amp; Graphs</h2>
         <ul>
           <li><strong>Text Box (<kbd>T</kbd>) &amp; Hyperlinks:</strong> Click or drag on the canvas to place an editable text box, and double-click any existing box to edit it. Any <code>https://</code>, <code>http://</code>, or <code>www.</code> link you type is automatically underlined and highlighted—hold <kbd>Ctrl</kbd> (or <kbd>Cmd</kbd> on Mac) and click the link with any tool active to open it in a new tab. Exported PDFs keep those links clickable too.</li>
-          <li><strong>LaTeX Equations (<kbd>M</kbd>):</strong> Opens the equation editor powered by MathJax. Type LaTeX syntax and click the checkmark (or press <kbd>Enter</kbd>) to render sharp SVG math right on your canvas.</li>
+          <li><strong>LaTeX Equations (<kbd>M</kbd>):</strong> Opens the equation editor powered by MathJax. Type LaTeX syntax and click the checkmark (or press <kbd>Enter</kbd>) to render sharp SVG math right on your canvas. Double-click any placed equation to edit it, and drag the editor's top header bar to move the box anywhere on screen.</li>
           <li><strong>Images:</strong> Click the Image button in the top bar to pick a file from your PC, or simply paste directly from your clipboard with <kbd>Ctrl</kbd>+<kbd>V</kbd>.</li>
           <li><strong>Insert Graph:</strong> Click the Graph tool on the geometry toolbar to plot functions, equations, and point tables directly onto your note. Click a placed graph with the Select tool (double-click) to edit it anytime.</li>
         </ul>
@@ -581,7 +581,8 @@
             <tr><td><kbd>T</kbd></td><td>Add Text Box</td></tr>
             <tr><td><kbd>M</kbd></td><td>Add LaTeX Equation</td></tr>
             <tr><td><kbd>B</kbd></td><td>Toggle Notes Explorer Sidebar</td></tr>
-            <tr><td><kbd>Alt</kbd> + Drag</td><td>Resize active pen width on canvas</td></tr>
+            <tr><td><kbd>Alt</kbd> + Drag (with Pen / Highlighter)</td><td>Resize active pen width on canvas</td></tr>
+            <tr><td><kbd>Alt</kbd> + Drag (with Select)</td><td>Duplicate and move selected objects</td></tr>
             <tr><td><kbd>Shift</kbd> (with shapes/lines)</td><td>Snap angle to 15° or lock Square/Circle/Equilateral</td></tr>
             <tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd></td><td>Undo / Redo</td></tr>
             <tr><td><kbd>Ctrl</kbd> + <kbd>V</kbd></td><td>Paste image from clipboard</td></tr>
