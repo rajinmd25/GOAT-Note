@@ -942,6 +942,15 @@
       gap: 6px;
       flex-wrap: wrap;
     }
+    #latexEditorBox .floating-editor-bar {
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    #latexEditorBox .floating-editor-bar.dragging {
+      cursor: grabbing;
+    }
     .floating-editor-bar select,
     .floating-editor-bar input[type="number"] {
       height: 26px;
@@ -10260,11 +10269,20 @@
             const ry = Math.min(activePointer.startY, activePointer.curY);
             const rw = Math.abs(activePointer.curX - activePointer.startX);
             const rh = Math.abs(activePointer.curY - activePointer.startY);
+            const isCrossing = activePointer.curX < activePointer.startX;
             ctx.save();
-            ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
-            ctx.strokeStyle = '#38bdf8';
+            if (isCrossing) {
+              // Right-to-left: AutoCAD crossing selection (dashed green, touches/intersects)
+              ctx.fillStyle = 'rgba(34, 197, 94, 0.14)';
+              ctx.strokeStyle = '#22c55e';
+              ctx.setLineDash([5 / z, 3 / z]);
+            } else {
+              // Left-to-right: AutoCAD window selection (solid blue, fully contained)
+              ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+              ctx.strokeStyle = '#38bdf8';
+              ctx.setLineDash([]);
+            }
             ctx.lineWidth = 1.5 / z;
-            ctx.setLineDash([5 / z, 3 / z]);
             ctx.fillRect(rx, ry, rw, rh);
             ctx.strokeRect(rx, ry, rw, rh);
             ctx.restore();
@@ -11438,6 +11456,7 @@
                       selStrokeIds,
                       id: e.pointerId,
                       mode: 'sel-move',
+                      altCopy: !!e.altKey,
                       pageIdx,
                       startX: pt.x,
                       startY: pt.y,
@@ -11556,6 +11575,7 @@
               activePointer = {
                 id: e.pointerId,
                 mode: 'sel-move',
+                altCopy: !!e.altKey,
                 pageIdx,
                 startX: pt.x,
                 startY: pt.y,
@@ -12776,6 +12796,73 @@
               }
               activePointer.dragging = true;
               pushUndoSnapshot();
+              // Alt-click + drag: duplicate unlocked selected components and drag the copies
+              if (activePointer.altCopy) {
+                const copyNote = getActiveNote();
+                const copyPage = copyNote?.pages[activePointer.pageIdx] ? ensurePageLayers(copyNote.pages[activePointer.pageIdx]) : null;
+                const copyLayer = copyPage ? getActiveLayer(copyPage) : null;
+                if (copyLayer) {
+                  if (!copyLayer.strokes) copyLayer.strokes = [];
+                  if (!copyLayer.texts) copyLayer.texts = [];
+                  if (!copyLayer.equations) copyLayer.equations = [];
+                  if (!copyLayer.fills) copyLayer.fills = [];
+                  if (!copyLayer.images) copyLayer.images = [];
+                  if (!copyLayer.dims) copyLayer.dims = [];
+                  const newItems = [];
+                  activePointer.origStrokes = activePointer.origStrokes.map(o => {
+                    const ns = {
+                      ...o.ref,
+                      id: uid('st'),
+                      points: o.points.map(p => ({ ...p })),
+                      geoCenter: o.geoCenter ? { ...o.geoCenter } : undefined,
+                      _bbox: null
+                    };
+                    delete ns._renderCache;
+                    copyLayer.strokes.push(ns);
+                    newItems.push({ kind: 'stroke', id: ns.id });
+                    return { ref: ns, points: o.points.map(p => ({ ...p })), geoCenter: o.geoCenter ? { ...o.geoCenter } : null };
+                  });
+                  activePointer.origTexts = activePointer.origTexts.map(o => {
+                    const nt = { ...o.ref, id: uid('txt') };
+                    copyLayer.texts.push(nt);
+                    newItems.push({ kind: 'text', id: nt.id });
+                    return { ref: nt, x: o.x, y: o.y };
+                  });
+                  activePointer.origEqs = activePointer.origEqs.map(o => {
+                    const ne = { ...o.ref, id: uid('eq') };
+                    copyLayer.equations.push(ne);
+                    if (ne.svgDataUrl) getCachedImage(ne.svgDataUrl);
+                    newItems.push({ kind: 'eq', id: ne.id });
+                    return { ref: ne, x: o.x, y: o.y };
+                  });
+                  activePointer.origFills = (activePointer.origFills || []).map(o => {
+                    const nf = { ...o.ref, id: uid('fill') };
+                    copyLayer.fills.push(nf);
+                    if (nf.maskDataUrl) getCachedImage(nf.maskDataUrl);
+                    newItems.push({ kind: 'fill', id: nf.id });
+                    return { ref: nf, x: o.x, y: o.y };
+                  });
+                  activePointer.origImgs = activePointer.origImgs.map(o => {
+                    const ni = { ...o.ref, id: uid('img'), graphData: o.ref.graphData ? { ...o.ref.graphData } : undefined };
+                    copyLayer.images.push(ni);
+                    if (ni.src) getCachedImage(ni.src);
+                    newItems.push({ kind: 'image', id: ni.id });
+                    return { ref: ni, x: o.x, y: o.y };
+                  });
+                  activePointer.origDims = (activePointer.origDims || []).map(o => {
+                    const nd = { ...o.orig, id: uid('dim') };
+                    copyLayer.dims.push(nd);
+                    newItems.push({ kind: 'dim', id: nd.id });
+                    return { ref: nd, orig: { ...o.orig } };
+                  });
+                  activePointer.selStrokeIds = new Set(activePointer.origStrokes.map(o => o.ref.id));
+                  if (newItems.length > 0) {
+                    state.selection = { pageIdx: activePointer.pageIdx, items: newItems };
+                  }
+                }
+                activePointer.altCopy = false;
+                activePointer.didAltCopy = true;
+              }
               // Build one-time background cache excluding moving objects for smooth 60-120fps dragging
               const mvIds = new Set();
               const mvEntries = [];
@@ -13162,28 +13249,74 @@
             const ry = Math.min(activePointer.startY, activePointer.curY);
             const rx2 = Math.max(activePointer.startX, activePointer.curX);
             const ry2 = Math.max(activePointer.startY, activePointer.curY);
+            const isCrossing = activePointer.curX < activePointer.startX;
+            const segIntersectsBox = (x1, y1, x2, y2) => {
+              let t0 = 0, t1 = 1;
+              const dx = x2 - x1, dy = y2 - y1;
+              const checks = [
+                [-dx, x1 - rx],
+                [dx, rx2 - x1],
+                [-dy, y1 - ry],
+                [dy, ry2 - y1]
+              ];
+              for (const [p, q] of checks) {
+                if (p === 0) {
+                  if (q < 0) return false;
+                } else {
+                  const r = q / p;
+                  if (p < 0) {
+                    if (r > t1) return false;
+                    if (r > t0) t0 = r;
+                  } else {
+                    if (r < t0) return false;
+                    if (r < t1) t1 = r;
+                  }
+                }
+              }
+              return t0 <= t1;
+            };
+            const rectMatch = (x0, y0, x1, y1) => isCrossing
+              ? (x0 <= rx2 && x1 >= rx && y0 <= ry2 && y1 >= ry)
+              : (x0 >= rx && x1 <= rx2 && y0 >= ry && y1 <= ry2);
             const items = [];
             for (const st of (layer.strokes || [])) {
-              if (st.points.some(p => p.x >= rx && p.x <= rx2 && p.y >= ry && p.y <= ry2)) {
-                items.push({ kind: 'stroke', id: st.id });
+              const pts = st.points || [];
+              if (pts.length === 0) continue;
+              if (isCrossing) {
+                let hit = false;
+                if (pts.length === 1) {
+                  hit = pts[0].x >= rx && pts[0].x <= rx2 && pts[0].y >= ry && pts[0].y <= ry2;
+                } else {
+                  for (let i = 0; i < pts.length - 1; i++) {
+                    if (segIntersectsBox(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y)) {
+                      hit = true;
+                      break;
+                    }
+                  }
+                }
+                if (hit) items.push({ kind: 'stroke', id: st.id });
+              } else {
+                if (pts.every(p => p.x >= rx && p.x <= rx2 && p.y >= ry && p.y <= ry2)) {
+                  items.push({ kind: 'stroke', id: st.id });
+                }
               }
             }
             for (const t of (layer.texts || [])) {
-              const tw = t._w || 60, th = t._h || 24;
-              if (t.x <= rx2 && t.x + tw >= rx && t.y <= ry2 && t.y + th >= ry) items.push({ kind: 'text', id: t.id });
+              const tw = t._w || t.w || 60, th = t._h || t.h || 24;
+              if (rectMatch(t.x, t.y, t.x + tw, t.y + th)) items.push({ kind: 'text', id: t.id });
             }
             for (const eq of (layer.equations || [])) {
-              if (eq.x <= rx2 && eq.x + eq.w >= rx && eq.y <= ry2 && eq.y + eq.h >= ry) items.push({ kind: 'eq', id: eq.id });
+              if (rectMatch(eq.x, eq.y, eq.x + eq.w, eq.y + eq.h)) items.push({ kind: 'eq', id: eq.id });
             }
             for (const im of (layer.images || [])) {
-              if (im.x <= rx2 && im.x + im.w >= rx && im.y <= ry2 && im.y + im.h >= ry) items.push({ kind: 'image', id: im.id });
+              if (rectMatch(im.x, im.y, im.x + im.w, im.y + im.h)) items.push({ kind: 'image', id: im.id });
             }
             for (const fl of (layer.fills || [])) {
-              if (fl.x <= rx2 && fl.x + fl.w >= rx && fl.y <= ry2 && fl.y + fl.h >= ry) items.push({ kind: 'fill', id: fl.id });
+              if (rectMatch(fl.x, fl.y, fl.x + fl.w, fl.y + fl.h)) items.push({ kind: 'fill', id: fl.id });
             }
             for (const d of (layer.dims || [])) {
               const b = getDimBBox(d);
-              if (b.x0 <= rx2 && b.x1 >= rx && b.y0 <= ry2 && b.y1 >= ry) items.push({ kind: 'dim', id: d.id });
+              if (rectMatch(b.x0, b.y0, b.x1, b.y1)) items.push({ kind: 'dim', id: d.id });
             }
             if (activePointer.additive && state.selection && state.selection.pageIdx === activePointer.pageIdx) {
               for (const it of items) {
@@ -13286,6 +13419,7 @@
               (activePointer.mode === 'sel-rotate' && activePointer.hasMoveCache) ||
               (activePointer.mode === 'node-edit' && activePointer.dragging)) {
             renderSinglePage(activePointer.pageIdx);
+            if (activePointer.didAltCopy) updateSelectionBar();
           }
           if (activePointer.mode === 'sel-resize') {
             renderSinglePage(activePointer.pageIdx);
@@ -13820,6 +13954,53 @@
 
       el.btnLatexTick.addEventListener('click', commitLatexEditor);
       el.btnLatexCancel.addEventListener('click', closeLatexEditor);
+
+      // Make the floating LaTeX code editor movable by dragging its header bar
+      (function setupLatexEditorDrag() {
+        const bar = el.latexEditorBox.querySelector('.floating-editor-bar');
+        if (!bar) return;
+        let dragState = null;
+
+        bar.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          if (e.target.closest('input, button, select, textarea, option, label, a')) return;
+          const rect = el.latexEditorBox.getBoundingClientRect();
+          dragState = {
+            pointerId: e.pointerId,
+            offsetX: e.clientX - rect.left,
+            offsetY: e.clientY - rect.top
+          };
+          bar.classList.add('dragging');
+          try { bar.setPointerCapture(e.pointerId); } catch (_) {}
+          e.preventDefault();
+          e.stopPropagation();
+        });
+
+        bar.addEventListener('pointermove', (e) => {
+          if (!dragState || e.pointerId !== dragState.pointerId) return;
+          const rect = el.latexEditorBox.getBoundingClientRect();
+          const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+          const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+          const left = Math.min(maxLeft, Math.max(8, e.clientX - dragState.offsetX));
+          const top = Math.min(maxTop, Math.max(8, e.clientY - dragState.offsetY));
+          el.latexEditorBox.style.left = left + 'px';
+          el.latexEditorBox.style.top = top + 'px';
+        });
+
+        const endDrag = (e) => {
+          if (!dragState || e.pointerId !== dragState.pointerId) return;
+          bar.classList.remove('dragging');
+          try {
+            if (bar.hasPointerCapture && bar.hasPointerCapture(e.pointerId)) {
+              bar.releasePointerCapture(e.pointerId);
+            }
+          } catch (_) {}
+          dragState = null;
+        };
+
+        bar.addEventListener('pointerup', endDrag);
+        bar.addEventListener('pointercancel', endDrag);
+      })();
 
       // =====================================================================
       // 15. PURE-JS OFFLINE PDF GENERATOR (NO EXTERNAL LIBRARIES)
