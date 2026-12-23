@@ -9494,7 +9494,7 @@
         // Check if pressure actually varies meaningfully across the stroke (not just constant != 0.5)
         let hasPressure = false;
         let constPressure = 0.5;
-        if (!stroke.isHighlighter) {
+        if (!stroke.isHighlighter && !stroke.dash && !stroke.dotted) {
           const pBase = pts[0].p ?? 0.5;
           constPressure = pBase;
           for (let i = 1; i < nPts; i++) {
@@ -9505,7 +9505,7 @@
 
         if (!hasPressure) {
           const curved = Math.pow(Math.max(0.05, Math.min(1, constPressure)), 0.85);
-          const singleW = stroke.isHighlighter
+          const singleW = (stroke.isHighlighter || stroke.dash || stroke.dotted)
             ? stroke.width
             : (constPressure === 0.5 ? stroke.width : Math.max(0.6, stroke.width * (0.2 + 1.45 * curved)));
           ctx.lineWidth = singleW;
