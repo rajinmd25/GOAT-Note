@@ -1887,7 +1887,7 @@
       <button id="toolDimAngle" class="btn geo-btn" title="CAD Angle Dimension (Click Vertex, then Ray 1, then Ray 2; snaps to endpoints & strokes)">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19L19 19"/><path d="M4 19L14 5"/><path d="M12.5 19a8.5 8.5 0 0 0-3.7-7"/><polyline points="11.5 16 12.5 19 15 17"/><polyline points="7.5 14 8.8 12 11.2 12.8"/></svg>
       </button>
-      <button id="toolTrim" class="btn geo-btn" title="Quick Trim (AutoCAD-style: click or drag across segments to trim between intersections)">
+      <button id="toolTrim" class="btn geo-btn" title="Trim / Split (Click to switch between Quick Trim and Split Stroke)">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
       </button>
       <div class="divider-v" style="height:18px;"></div>
@@ -2050,6 +2050,22 @@
         <span>◯</span><span>Lasso Tool</span>
       </button>
 
+    </div>
+  </div>
+
+  <!-- Trim / Split Mode Popover -->
+  <div id="trimPopover" class="popover" style="width:210px;">
+    <div class="popover-title">
+      <span>Trim &amp; Split</span>
+      <button id="btnCloseTrimPopover" class="btn btn-icon" style="height:24px;width:24px;">✕</button>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:6px;">
+      <button type="button" id="btnTrimModeTrim" class="select-mode-opt active">
+        <span>✂</span><span>Quick Trim</span>
+      </button>
+      <button type="button" id="btnTrimModeSplit" class="select-mode-opt">
+        <span>⟋</span><span>Split Stroke</span>
+      </button>
     </div>
   </div>
 
@@ -2318,6 +2334,10 @@
         <span id="bucketOpacityVal">45%</span>
       </label>
       <input id="bucketOpacityInput" type="range" min="10" max="100" step="5" value="45" />
+    </div>
+    <div class="field-group" style="border-top:1px solid var(--border);padding-top:8px;margin-top:4px;">
+      <div style="font-size:11px;color:var(--text-muted);line-height:1.35;">Tip: Drag a box with Paint Bucket to limit filling to selected strokes only.</div>
+      <button type="button" id="btnClearBucketScope" class="btn" style="display:none;width:100%;justify-content:center;font-size:12px;height:28px;margin-top:4px;">Clear Boundary Selection</button>
     </div>
   </div>
 
@@ -2942,6 +2962,10 @@
         dimRadiusDraft: null,
         dimAngleDraft: null,
         trimPreview: null,
+        trimMode: 'trim', // 'trim' | 'split'
+        splitPreview: null,
+        bucketScopeIds: null,
+        bucketScopePageIdx: null,
         selectedNodes: [],
         selectedNodesPageIdx: 0,
         showInfinitePageBorders: false,
@@ -3262,6 +3286,11 @@
         geoRulerLockAngleIcon: document.getElementById('geoRulerLockAngleIcon'),
         btnGeoRulerLockLength: document.getElementById('btnGeoRulerLockLength'),
         toolTrim: document.getElementById('toolTrim'),
+        trimPopover: document.getElementById('trimPopover'),
+        btnCloseTrimPopover: document.getElementById('btnCloseTrimPopover'),
+        btnTrimModeTrim: document.getElementById('btnTrimModeTrim'),
+        btnTrimModeSplit: document.getElementById('btnTrimModeSplit'),
+        btnClearBucketScope: document.getElementById('btnClearBucketScope'),
         btnGeoSnapSettings: document.getElementById('btnGeoSnapSettings'),
         snapPopover: document.getElementById('snapPopover'),
         btnCloseSnapPopover: document.getElementById('btnCloseSnapPopover'),
@@ -3664,6 +3693,16 @@
         el.toolDimRadius.classList.toggle('active', state.tool === 'dim-radius');
         el.toolDimAngle.classList.toggle('active', state.tool === 'dim-angle');
         el.toolTrim.classList.toggle('active', state.tool === 'trim');
+        if (el.btnTrimModeTrim) el.btnTrimModeTrim.classList.toggle('active', state.trimMode !== 'split');
+        if (el.btnTrimModeSplit) el.btnTrimModeSplit.classList.toggle('active', state.trimMode === 'split');
+        if (el.toolTrim) {
+          el.toolTrim.title = state.trimMode === 'split'
+            ? 'Split Stroke — Click any stroke to split it in two (click button again for Quick Trim)'
+            : 'Quick Trim — Trim between intersections (click button again for Split Stroke)';
+        }
+        if (el.btnClearBucketScope) {
+          el.btnClearBucketScope.style.display = (state.bucketScopeIds && state.bucketScopeIds.size > 0) ? 'inline-flex' : 'none';
+        }
         const sOpt = state.snapOptions;
         const snapVals = [!!sOpt.endpoint, !!sOpt.intersection, !!sOpt.center, !!sOpt.stroke];
         const snapOnCount = snapVals.filter(Boolean).length;
@@ -3748,6 +3787,7 @@
         el.themePopover.classList.remove('open');
         el.selectPopover.classList.remove('open');
         el.bucketPopover.classList.remove('open');
+        if (el.trimPopover) el.trimPopover.classList.remove('open');
         el.highlighterPopover.classList.remove('open');
         if (el.laserPopover) el.laserPopover.classList.remove('open');
         if (el.dashedPopover) el.dashedPopover.classList.remove('open');
@@ -4652,11 +4692,15 @@
         if (!st || !st.sharp || !st.points) return null;
         const p = st.points;
         if (st.arrowMeta) {
-          return {
-            mode: st.arrowMeta.mode || 'end',
-            x0: st.arrowMeta.x0, y0: st.arrowMeta.y0,
-            x1: st.arrowMeta.x1, y1: st.arrowMeta.y1
-          };
+          const m = st.arrowMeta.mode || 'end';
+          const validLen = (m === 'both' && p.length === 8) || (m === 'middle' && p.length === 7) || (m === 'end' && p.length === 5);
+          if (validLen) {
+            return {
+              mode: m,
+              x0: st.arrowMeta.x0, y0: st.arrowMeta.y0,
+              x1: st.arrowMeta.x1, y1: st.arrowMeta.y1
+            };
+          }
         }
         if (p.length === 5 && samePt(p[1], p[3])) {
           return { mode: 'end', x0: p[0].x, y0: p[0].y, x1: p[1].x, y1: p[1].y };
@@ -6572,12 +6616,14 @@
         const isClosed = !!target.closed || (pts.length >= 4 && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) < 4);
         const tbb = getStrokeBBox(target);
 
+        const targetArrow = detectArrowStrokeInfo(target);
         const cuts = [];
         for (const layer of (page.layers || [])) {
           if (layer.visible === false) continue;
           for (const other of (layer.strokes || [])) {
             if (!other.points || other.points.length < 2) continue;
             const isSelf = (other === target);
+            if (isSelf && targetArrow) continue;
             if (!isSelf && tbb) {
               const obb = getStrokeBBox(other);
               const bbPad = Math.max(6, (target.width || 2) + (other.width || 2));
@@ -6678,18 +6724,95 @@
         }
       }
 
-      function applyTrimAtPoint(page, activeLayer, pt, maxDist) {
-        const res = findTrimTarget(page, activeLayer, pt, maxDist);
-        if (!res) return false;
-        const orig = res.stroke;
-        const newStrokes = res.pieces.map(piecePts => ({
+      function buildSubStrokeFromArrowOrPlain(orig, piecePts, pieceSide = null) {
+        const ns = {
           ...orig,
           id: uid('st'),
           closed: false,
           points: piecePts,
           _bbox: null
-        }));
+        };
+        delete ns._renderCache;
+        delete ns.arrowMeta;
+        if (orig.geoCenter) delete ns.geoCenter;
+        if (orig.geoRadius) delete ns.geoRadius;
+        if (pieceSide) ns.arrowHeadSide = pieceSide;
+        else delete ns.arrowHeadSide;
+        return ns;
+      }
+
+      function inferArrowHeadSide(orig, piecePts) {
+        const info = detectArrowStrokeInfo(orig);
+        if (!info || !piecePts || piecePts.length < 4) return null;
+        const nearStart = Math.hypot(piecePts[1].x - info.x0, piecePts[1].y - info.y0) < 1.5 &&
+                          piecePts.length >= 5 &&
+                          Math.hypot(piecePts[3].x - info.x0, piecePts[3].y - info.y0) < 1.5;
+        const n = piecePts.length;
+        const nearEnd = Math.hypot(piecePts[n - 2].x - info.x1, piecePts[n - 2].y - info.y1) < 1.5 &&
+                        n >= 5 &&
+                        Math.hypot(piecePts[n - 4].x - info.x1, piecePts[n - 4].y - info.y1) < 1.5;
+        if (nearStart && !nearEnd) return 'start';
+        if (nearEnd && !nearStart) return 'end';
+        return null;
+      }
+
+      function applyTrimAtPoint(page, activeLayer, pt, maxDist) {
+        const res = findTrimTarget(page, activeLayer, pt, maxDist);
+        if (!res) return false;
+        const orig = res.stroke;
+        const newStrokes = res.pieces.map(piecePts => {
+          const side = inferArrowHeadSide(orig, piecePts);
+          return buildSubStrokeFromArrowOrPlain(orig, piecePts, side);
+        });
         activeLayer.strokes.splice(res.strokeIdx, 1, ...newStrokes);
+        geoSnapCache = null;
+        return true;
+      }
+
+      function findSplitTarget(page, activeLayer, pt, maxDist) {
+        if (!activeLayer || !activeLayer.strokes || activeLayer.strokes.length === 0) return null;
+        let best = null;
+        let bestDist = maxDist;
+        for (let si = activeLayer.strokes.length - 1; si >= 0; si--) {
+          const st = activeLayer.strokes[si];
+          if (st.locked || !st.points || st.points.length < 2) continue;
+          const pts = getClosedStrokePoints(st);
+          const bb = getStrokeBBox(st);
+          if (bb && (pt.x < bb.x - maxDist || pt.x > bb.x + bb.w + maxDist || pt.y < bb.y - maxDist || pt.y > bb.y + bb.h + maxDist)) {
+            continue;
+          }
+          let cum = 0;
+          for (let i = 0; i < pts.length - 1; i++) {
+            const a = pts[i], b = pts[i + 1];
+            const dx = b.x - a.x, dy = b.y - a.y;
+            const lenSq = dx * dx + dy * dy;
+            const segLen = Math.sqrt(lenSq);
+            const t = lenSq > 1e-8 ? Math.max(0, Math.min(1, ((pt.x - a.x) * dx + (pt.y - a.y) * dy) / lenSq)) : 0;
+            const qx = a.x + t * dx, qy = a.y + t * dy;
+            const d = Math.hypot(pt.x - qx, pt.y - qy);
+            if (d <= bestDist) {
+              bestDist = d;
+              best = { stroke: st, strokeIdx: si, sClick: cum + t * segLen, splitPt: { x: qx, y: qy }, pts };
+            }
+            cum += segLen;
+          }
+        }
+        if (!best) return null;
+        const { cum, total } = computeStrokeArcData(best.pts);
+        if (total < 3 || best.sClick <= 1.5 || best.sClick >= total - 1.5) return null;
+        return { ...best, cum, total };
+      }
+
+      function applySplitAtPoint(page, activeLayer, pt, maxDist) {
+        const res = findSplitTarget(page, activeLayer, pt, maxDist);
+        if (!res) return false;
+        const orig = res.stroke;
+        const p1 = slicePolylineByArc(res.pts, res.cum, 0, res.sClick);
+        const p2 = slicePolylineByArc(res.pts, res.cum, res.sClick, res.total);
+        if (p1.length < 2 || p2.length < 2) return false;
+        const s1 = buildSubStrokeFromArrowOrPlain(orig, p1, inferArrowHeadSide(orig, p1));
+        const s2 = buildSubStrokeFromArrowOrPlain(orig, p2, inferArrowHeadSide(orig, p2));
+        activeLayer.strokes.splice(res.strokeIdx, 1, s1, s2);
         geoSnapCache = null;
         return true;
       }
@@ -7268,14 +7391,54 @@
       el.toolDimLength.addEventListener('click', () => setDimTool('dim-length'));
       el.toolDimRadius.addEventListener('click', () => setDimTool('dim-radius'));
       el.toolDimAngle.addEventListener('click', () => setDimTool('dim-angle'));
-      el.toolTrim.addEventListener('click', () => {
+      el.toolTrim.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.selectedImageId = null;
+        const wasTrim = state.tool === 'trim';
+        const isOpen = el.trimPopover && el.trimPopover.classList.contains('open');
+        closePopovers();
         state.tool = 'trim';
         state.trimPreview = null;
-        state.selectedImageId = null;
-        closePopovers();
+        state.splitPreview = null;
         updateToolbarUI();
         renderActiveView();
+        if (el.trimPopover && (!wasTrim || !isOpen)) {
+          positionPopover(el.trimPopover, el.toolTrim);
+          el.trimPopover.classList.add('open');
+        }
       });
+      if (el.btnCloseTrimPopover) el.btnCloseTrimPopover.addEventListener('click', closePopovers);
+      if (el.btnTrimModeTrim) {
+        el.btnTrimModeTrim.addEventListener('click', () => {
+          state.trimMode = 'trim';
+          state.tool = 'trim';
+          state.splitPreview = null;
+          closePopovers();
+          updateToolbarUI();
+          renderActiveView();
+          showToast('Quick Trim active');
+        });
+      }
+      if (el.btnTrimModeSplit) {
+        el.btnTrimModeSplit.addEventListener('click', () => {
+          state.trimMode = 'split';
+          state.tool = 'trim';
+          state.trimPreview = null;
+          closePopovers();
+          updateToolbarUI();
+          renderActiveView();
+          showToast('Split Stroke active — click any stroke to split it');
+        });
+      }
+      if (el.btnClearBucketScope) {
+        el.btnClearBucketScope.addEventListener('click', () => {
+          state.bucketScopeIds = null;
+          state.bucketScopePageIdx = null;
+          updateToolbarUI();
+          renderActiveView();
+          showToast('Paint Bucket boundary cleared');
+        });
+      }
       el.btnGeoSnapSettings.addEventListener('click', (e) => {
         e.stopPropagation();
         const isOpen = el.snapPopover.classList.contains('open');
@@ -8924,15 +9087,22 @@
         ctx.restore();
       }
 
-      function floodFillStrokesRegion(page, wx, wy) {
+      function floodFillStrokesRegion(page, wx, wy, scopeStrokeIds = null) {
         const layer = getActiveLayer(page);
         if (!layer || !layer.strokes || layer.strokes.length === 0) {
           showToast('Draw a closed stroke region first');
           return null;
         }
+        const sourceStrokes = (scopeStrokeIds && scopeStrokeIds.size > 0)
+          ? layer.strokes.filter(st => scopeStrokeIds.has(st.id))
+          : layer.strokes;
+        if (sourceStrokes.length === 0) {
+          showToast('Selected boundary strokes not found on this layer');
+          return null;
+        }
 
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        for (const st of layer.strokes) {
+        for (const st of sourceStrokes) {
           for (const pt of st.points) {
             const r = (st.width || 3) + 4;
             if (pt.x - r < minX) minX = pt.x - r;
@@ -8960,7 +9130,7 @@
         maskCanvas.height = ch;
         const mctx = maskCanvas.getContext('2d');
         mctx.setTransform(scale, 0, 0, scale, -minX * scale, -minY * scale);
-        for (const st of layer.strokes) {
+        for (const st of sourceStrokes) {
           drawStroke(mctx, { ...st, color: '#ffffff', width: Math.max(2, st.width) });
         }
 
@@ -9187,6 +9357,41 @@
               } else if (pts.length >= 5) {
                 ctx.moveTo(pts[2].x, pts[2].y); ctx.lineTo(pts[3].x, pts[3].y); ctx.lineTo(pts[4].x, pts[4].y);
               }
+              ctx.stroke();
+              ctx.restore();
+              return;
+            }
+            if (stroke.arrowHeadSide === 'start' && pts.length >= 5) {
+              ctx.lineWidth = stroke.width;
+              // Shaft stays dashed (from tip pts[3] to end)
+              ctx.beginPath();
+              ctx.moveTo(pts[3].x, pts[3].y);
+              for (let i = 4; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+              ctx.stroke();
+              // Start arrowhead stays solid
+              ctx.setLineDash([]);
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              ctx.beginPath();
+              ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[1].x, pts[1].y); ctx.lineTo(pts[2].x, pts[2].y);
+              ctx.stroke();
+              ctx.restore();
+              return;
+            }
+            if (stroke.arrowHeadSide === 'end' && pts.length >= 5) {
+              ctx.lineWidth = stroke.width;
+              // Shaft stays dashed (from start to tip pts[n-4])
+              ctx.beginPath();
+              ctx.moveTo(pts[0].x, pts[0].y);
+              for (let i = 1; i <= pts.length - 4; i++) ctx.lineTo(pts[i].x, pts[i].y);
+              ctx.stroke();
+              // End arrowhead stays solid
+              const n = pts.length;
+              ctx.setLineDash([]);
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              ctx.beginPath();
+              ctx.moveTo(pts[n - 3].x, pts[n - 3].y); ctx.lineTo(pts[n - 2].x, pts[n - 2].y); ctx.lineTo(pts[n - 1].x, pts[n - 1].y);
               ctx.stroke();
               ctx.restore();
               return;
@@ -9831,7 +10036,40 @@
         }
 
         // AutoCAD Quick Trim hover preview highlight
-        if (state.tool === 'trim' && state.trimPreview && state.trimPreview.pageIdx === pageIdx && state.trimPreview.points?.length > 1) {
+        if (state.tool === 'bucket' && state.bucketScopeIds && state.bucketScopeIds.size > 0 && state.bucketScopePageIdx === pageIdx) {
+          const zBucket = isInfinite ? state.zoom : 1;
+          const bLayer = getActiveLayer(page);
+          if (bLayer && bLayer.strokes) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
+            ctx.lineWidth = 2 / zBucket;
+            ctx.setLineDash([4 / zBucket, 3 / zBucket]);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            for (const st of bLayer.strokes) {
+              if (!state.bucketScopeIds.has(st.id) || !st.points || st.points.length < 2) continue;
+              ctx.beginPath();
+              ctx.moveTo(st.points[0].x, st.points[0].y);
+              for (let i = 1; i < st.points.length; i++) ctx.lineTo(st.points[i].x, st.points[i].y);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+        }
+        if (state.tool === 'trim' && state.trimMode === 'split' && state.splitPreview && state.splitPreview.pageIdx === pageIdx) {
+          const zSplit = isInfinite ? state.zoom : 1;
+          const sp = state.splitPreview;
+          ctx.save();
+          ctx.fillStyle = '#f43f5e';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5 / zSplit;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, 5 / zSplit, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (state.tool === 'trim' && state.trimMode !== 'split' && state.trimPreview && state.trimPreview.pageIdx === pageIdx && state.trimPreview.points?.length > 1) {
           const zT = isInfinite ? state.zoom : 1;
           const tp = state.trimPreview.points;
           ctx.save();
@@ -10283,7 +10521,7 @@
         // Box / Lasso Marquee Overlay
         if (activePointer && activePointer.pageIdx === pageIdx) {
           const z = isInfinite ? state.zoom : 1;
-          if (activePointer.mode === 'box-select') {
+          if (activePointer.mode === 'box-select' || activePointer.mode === 'bucket-box-select') {
             const rx = Math.min(activePointer.startX, activePointer.curX);
             const ry = Math.min(activePointer.startY, activePointer.curY);
             const rw = Math.abs(activePointer.curX - activePointer.startX);
@@ -11439,16 +11677,23 @@
             return;
           }
 
-          // Paint Bucket Tool: flood-fill closed stroke region on active layer
+          // Paint Bucket Tool: click to flood-fill, or drag a box to limit enclosure to selected strokes
           if (state.tool === 'bucket') {
-            const fillObj = floodFillStrokesRegion(page, pt.x, pt.y);
-            if (fillObj) {
-              pushUndoSnapshot();
-              if (!activeLayer.fills) activeLayer.fills = [];
-              activeLayer.fills.push(fillObj);
-              scheduleSave();
-              renderSinglePage(pageIdx);
-            }
+            renderBasePageToLiveCache(pageIdx, false);
+            activePointer = {
+              id: e.pointerId,
+              mode: 'bucket-box-select',
+              pageIdx,
+              startX: pt.x,
+              startY: pt.y,
+              curX: pt.x,
+              curY: pt.y,
+              startClientX: e.clientX,
+              startClientY: e.clientY,
+              dragThreshold: (e.pointerType === 'pen' || e.pointerType === 'touch') ? 9 : 5,
+              dragging: false,
+              hasCache: true
+            };
             return;
           }
 
@@ -11883,8 +12128,23 @@
             return;
           }
 
-          // AutoCAD Quick Trim (click or drag across segments)
+          // AutoCAD Quick Trim / Split Stroke
           if (state.tool === 'trim') {
+            if (state.trimMode === 'split') {
+              const splitPreviewHit = findSplitTarget(page, activeLayer, pt, 14 / z);
+              if (splitPreviewHit) {
+                pushUndoSnapshot();
+                const didSplit = applySplitAtPoint(page, activeLayer, pt, 14 / z);
+                state.splitPreview = null;
+                if (didSplit) {
+                  scheduleSave();
+                  renderActiveView();
+                  showToast('Stroke split');
+                }
+              }
+              activePointer = { id: e.pointerId, mode: 'split-noop', pageIdx };
+              return;
+            }
             pushUndoSnapshot();
             const changed = applyTrimAtPoint(page, activeLayer, pt, 14 / z);
             state.trimPreview = null;
@@ -12135,11 +12395,21 @@
             if (pg) {
               const activeL = getActiveLayer(pg);
               const p = getCanvasPoint(canvas, e, isInf);
-              const res = findTrimTarget(pg, activeL, p, 14 / (isInf ? state.zoom : 1));
-              const nextPrev = res ? { pageIdx: pgIdx, points: res.previewPts } : null;
-              const hadPrev = !!state.trimPreview;
-              state.trimPreview = nextPrev;
-              if (hadPrev || nextPrev) scheduleFastOverlay(pgIdx);
+              if (state.trimMode === 'split') {
+                const res = findSplitTarget(pg, activeL, p, 14 / (isInf ? state.zoom : 1));
+                const nextPrev = res ? { pageIdx: pgIdx, x: res.splitPt.x, y: res.splitPt.y } : null;
+                const hadPrev = !!state.splitPreview;
+                state.splitPreview = nextPrev;
+                state.trimPreview = null;
+                if (hadPrev || nextPrev) scheduleFastOverlay(pgIdx);
+              } else {
+                const res = findTrimTarget(pg, activeL, p, 14 / (isInf ? state.zoom : 1));
+                const nextPrev = res ? { pageIdx: pgIdx, points: res.previewPts } : null;
+                const hadPrev = !!state.trimPreview;
+                state.trimPreview = nextPrev;
+                state.splitPreview = null;
+                if (hadPrev || nextPrev) scheduleFastOverlay(pgIdx);
+              }
             }
             return;
           }
@@ -12790,9 +13060,16 @@
             }
             return;
           }
-          if (activePointer.mode === 'box-select') {
+          if (activePointer.mode === 'box-select' || activePointer.mode === 'bucket-box-select') {
             activePointer.curX = pt.x;
             activePointer.curY = pt.y;
+            if (activePointer.mode === 'bucket-box-select' && !activePointer.dragging) {
+              if (Math.hypot(e.clientX - activePointer.startClientX, e.clientY - activePointer.startClientY) >= activePointer.dragThreshold) {
+                activePointer.dragging = true;
+              } else {
+                return;
+              }
+            }
             if (activePointer.hasCache) {
               const dpr = window.devicePixelRatio || 1;
               const mctx = canvas.getContext('2d');
@@ -12809,11 +13086,18 @@
               const ry = Math.min(activePointer.startY, activePointer.curY);
               const rw = Math.abs(activePointer.curX - activePointer.startX);
               const rh = Math.abs(activePointer.curY - activePointer.startY);
+              const isCrossing = activePointer.curX < activePointer.startX;
               mctx.save();
-              mctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
-              mctx.strokeStyle = '#38bdf8';
+              if (isCrossing) {
+                mctx.fillStyle = 'rgba(34, 197, 94, 0.14)';
+                mctx.strokeStyle = '#22c55e';
+                mctx.setLineDash([5 / z, 3 / z]);
+              } else {
+                mctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+                mctx.strokeStyle = '#38bdf8';
+                mctx.setLineDash([]);
+              }
               mctx.lineWidth = 1.5 / z;
-              mctx.setLineDash([5 / z, 3 / z]);
               mctx.fillRect(rx, ry, rw, rh);
               mctx.strokeRect(rx, ry, rw, rh);
               mctx.restore();
@@ -13371,6 +13655,81 @@
             renderActiveView();
             return;
           }
+          if (activePointer.mode === 'split-noop') {
+            activePointer = null;
+            return;
+          }
+          if (activePointer.mode === 'bucket-box-select' && page) {
+            const layer = getActiveLayer(page);
+            const pIdx = activePointer.pageIdx;
+            if (!activePointer.dragging) {
+              // Plain click: flood-fill (scoped to selected boundary strokes if active)
+              const scope = (state.bucketScopeIds && state.bucketScopeIds.size > 0 && state.bucketScopePageIdx === pIdx)
+                ? state.bucketScopeIds
+                : null;
+              const fillObj = floodFillStrokesRegion(page, activePointer.startX, activePointer.startY, scope);
+              activePointer = null;
+              if (fillObj) {
+                pushUndoSnapshot();
+                if (!layer.fills) layer.fills = [];
+                layer.fills.push(fillObj);
+                scheduleSave();
+              }
+              renderSinglePage(pIdx);
+              return;
+            }
+            // Dragged box: select boundary strokes using AutoCAD direction rule
+            const rx = Math.min(activePointer.startX, activePointer.curX);
+            const ry = Math.min(activePointer.startY, activePointer.curY);
+            const rx2 = Math.max(activePointer.startX, activePointer.curX);
+            const ry2 = Math.max(activePointer.startY, activePointer.curY);
+            const isCrossing = activePointer.curX < activePointer.startX;
+            const segIntersectsBox = (x1, y1, x2, y2) => {
+              let t0 = 0, t1 = 1;
+              const dx = x2 - x1, dy = y2 - y1;
+              const checks = [[-dx, x1 - rx], [dx, rx2 - x1], [-dy, y1 - ry], [dy, ry2 - y1]];
+              for (const [p, q] of checks) {
+                if (p === 0) { if (q < 0) return false; }
+                else {
+                  const r = q / p;
+                  if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+                  else { if (r < t0) return false; if (r < t1) t1 = r; }
+                }
+              }
+              return t0 <= t1;
+            };
+            const ids = [];
+            for (const st of (layer.strokes || [])) {
+              const pts = st.points || [];
+              if (pts.length === 0) continue;
+              if (isCrossing) {
+                let hit = false;
+                if (pts.length === 1) {
+                  hit = pts[0].x >= rx && pts[0].x <= rx2 && pts[0].y >= ry && pts[0].y <= ry2;
+                } else {
+                  for (let i = 0; i < pts.length - 1; i++) {
+                    if (segIntersectsBox(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y)) { hit = true; break; }
+                  }
+                }
+                if (hit) ids.push(st.id);
+              } else if (pts.every(p => p.x >= rx && p.x <= rx2 && p.y >= ry && p.y <= ry2)) {
+                ids.push(st.id);
+              }
+            }
+            if (ids.length > 0) {
+              state.bucketScopeIds = new Set(ids);
+              state.bucketScopePageIdx = pIdx;
+              showToast(`Selected ${ids.length} stroke${ids.length > 1 ? 's' : ''} as fill boundary — click inside to fill`);
+            } else {
+              state.bucketScopeIds = null;
+              state.bucketScopePageIdx = null;
+              showToast('Fill boundary selection cleared');
+            }
+            updateToolbarUI();
+            activePointer = null;
+            renderSinglePage(pIdx);
+            return;
+          }
           if (activePointer.mode === 'box-select' && page) {
             const layer = getActiveLayer(page);
             const rx = Math.min(activePointer.startX, activePointer.curX);
@@ -13655,8 +14014,9 @@
             geoSnapCache = null;
             state.geoSnapPoint = null;
           }
-          if (state.tool === 'trim' && state.trimPreview) {
+          if (state.tool === 'trim' && (state.trimPreview || state.splitPreview)) {
             state.trimPreview = null;
+            state.splitPreview = null;
             const note = getActiveNote();
             const pgIdx = note?.mode === 'infinite' ? 0 : fixedPageIdx;
             renderSinglePage(pgIdx);
