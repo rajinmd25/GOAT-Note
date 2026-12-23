@@ -2964,6 +2964,9 @@
         trimPreview: null,
         trimMode: 'trim', // 'trim' | 'split'
         splitPreview: null,
+        splitTargetId: null,
+        splitTargetPageIdx: null,
+        splitFirstPt: null, // { strokeId, pageIdx, sClick, x, y } for closed shapes
         bucketScopeIds: null,
         bucketScopePageIdx: null,
         selectedNodes: [],
@@ -3696,9 +3699,19 @@
         if (el.btnTrimModeTrim) el.btnTrimModeTrim.classList.toggle('active', state.trimMode !== 'split');
         if (el.btnTrimModeSplit) el.btnTrimModeSplit.classList.toggle('active', state.trimMode === 'split');
         if (el.toolTrim) {
-          el.toolTrim.title = state.trimMode === 'split'
-            ? 'Split Stroke — Click any stroke to split it in two (click button again for Quick Trim)'
-            : 'Quick Trim — Trim between intersections (click button again for Split Stroke)';
+          if (state.trimMode === 'split') {
+            el.toolTrim.title = 'Split Stroke — Select a stroke, then click to split it into two pieces';
+            if (el.toolTrim.dataset.iconMode !== 'split') {
+              el.toolTrim.dataset.iconMode = 'split';
+              el.toolTrim.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="9" y2="12"/><line x1="15" y1="12" x2="21" y2="12"/><line x1="12" y1="4" x2="12" y2="20" stroke-dasharray="2.5 2.5"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg>';
+            }
+          } else {
+            el.toolTrim.title = 'Quick Trim — Trim between intersections (click button again for Split Stroke)';
+            if (el.toolTrim.dataset.iconMode !== 'trim') {
+              el.toolTrim.dataset.iconMode = 'trim';
+              el.toolTrim.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>';
+            }
+          }
         }
         if (el.btnClearBucketScope) {
           el.btnClearBucketScope.style.display = (state.bucketScopeIds && state.bucketScopeIds.size > 0) ? 'inline-flex' : 'none';
@@ -4689,7 +4702,7 @@
       }
 
       function detectArrowStrokeInfo(st) {
-        if (!st || !st.sharp || !st.points) return null;
+        if (!st || !st.sharp || !st.points || st.arrowHeadSide) return null;
         const p = st.points;
         if (st.arrowMeta) {
           const m = st.arrowMeta.mode || 'end';
@@ -6769,12 +6782,13 @@
         return true;
       }
 
-      function findSplitTarget(page, activeLayer, pt, maxDist) {
+      function findSplitTarget(page, activeLayer, pt, maxDist, onlyStrokeId = null) {
         if (!activeLayer || !activeLayer.strokes || activeLayer.strokes.length === 0) return null;
         let best = null;
         let bestDist = maxDist;
         for (let si = activeLayer.strokes.length - 1; si >= 0; si--) {
           const st = activeLayer.strokes[si];
+          if (onlyStrokeId && st.id !== onlyStrokeId) continue;
           if (st.locked || !st.points || st.points.length < 2) continue;
           const pts = getClosedStrokePoints(st);
           const bb = getStrokeBBox(st);
@@ -6799,19 +6813,48 @@
         }
         if (!best) return null;
         const { cum, total } = computeStrokeArcData(best.pts);
-        if (total < 3 || best.sClick <= 1.5 || best.sClick >= total - 1.5) return null;
-        return { ...best, cum, total };
+        if (total < 3) return null;
+        const isClosed = !!best.stroke.closed ||
+          (best.pts.length >= 4 && Math.hypot(best.pts[0].x - best.pts[best.pts.length - 1].x, best.pts[0].y - best.pts[best.pts.length - 1].y) < 4);
+        const tooCloseToEnd = !isClosed && (best.sClick <= 1.5 || best.sClick >= total - 1.5);
+        return { ...best, cum, total, isClosed, tooCloseToEnd };
       }
 
-      function applySplitAtPoint(page, activeLayer, pt, maxDist) {
-        const res = findSplitTarget(page, activeLayer, pt, maxDist);
-        if (!res) return false;
+      function applySplitAtPoint(page, activeLayer, pt, maxDist, onlyStrokeId = null) {
+        const res = findSplitTarget(page, activeLayer, pt, maxDist, onlyStrokeId);
+        if (!res || res.isClosed || res.tooCloseToEnd) return false;
         const orig = res.stroke;
         const p1 = slicePolylineByArc(res.pts, res.cum, 0, res.sClick);
         const p2 = slicePolylineByArc(res.pts, res.cum, res.sClick, res.total);
         if (p1.length < 2 || p2.length < 2) return false;
         const s1 = buildSubStrokeFromArrowOrPlain(orig, p1, inferArrowHeadSide(orig, p1));
         const s2 = buildSubStrokeFromArrowOrPlain(orig, p2, inferArrowHeadSide(orig, p2));
+        activeLayer.strokes.splice(res.strokeIdx, 1, s1, s2);
+        geoSnapCache = null;
+        return true;
+      }
+
+      function applyClosedSplitByArcs(activeLayer, res, sA, sB) {
+        if (!res || !res.isClosed) return false;
+        const total = res.total;
+        let a = Math.max(0, Math.min(total, sA));
+        let b = Math.max(0, Math.min(total, sB));
+        if (a > b) { const tmp = a; a = b; b = tmp; }
+        const arc1 = b - a;
+        const arc2 = total - arc1;
+        if (arc1 < 2 || arc2 < 2) return false;
+
+        const p1 = slicePolylineByArc(res.pts, res.cum, a, b);
+        const tail = slicePolylineByArc(res.pts, res.cum, b, total);
+        const head = slicePolylineByArc(res.pts, res.cum, 0, a);
+        const p2 = (tail.length > 0 && head.length > 0)
+          ? tail.concat(head.slice(1))
+          : (tail.length > 0 ? tail : head);
+        if (p1.length < 2 || p2.length < 2) return false;
+
+        const orig = res.stroke;
+        const s1 = buildSubStrokeFromArrowOrPlain(orig, p1, null);
+        const s2 = buildSubStrokeFromArrowOrPlain(orig, p2, null);
         activeLayer.strokes.splice(res.strokeIdx, 1, s1, s2);
         geoSnapCache = null;
         return true;
@@ -7413,6 +7456,10 @@
           state.trimMode = 'trim';
           state.tool = 'trim';
           state.splitPreview = null;
+          state.splitTargetId = null;
+          state.splitTargetPageIdx = null;
+          state.splitFirstPt = null;
+          state.geoSnapPoint = null;
           closePopovers();
           updateToolbarUI();
           renderActiveView();
@@ -7424,10 +7471,20 @@
           state.trimMode = 'split';
           state.tool = 'trim';
           state.trimPreview = null;
+          state.splitPreview = null;
+          state.splitFirstPt = null;
+          if (state.selection && state.selection.items.length === 1 && state.selection.items[0].kind === 'stroke') {
+            state.splitTargetId = state.selection.items[0].id;
+            state.splitTargetPageIdx = state.selection.pageIdx;
+            showToast('Stroke selected — click on it to split');
+          } else {
+            state.splitTargetId = null;
+            state.splitTargetPageIdx = null;
+            showToast('Split Stroke active — click a stroke first to select it');
+          }
           closePopovers();
           updateToolbarUI();
           renderActiveView();
-          showToast('Split Stroke active — click any stroke to split it');
         });
       }
       if (el.btnClearBucketScope) {
@@ -9336,31 +9393,6 @@
 
         if (stroke.sharp) {
           if (stroke.dash || stroke.dotted) {
-            const arrowInfo = detectArrowStrokeInfo(stroke);
-            if (arrowInfo) {
-              ctx.lineWidth = stroke.width;
-              // Shaft stays dashed
-              ctx.beginPath();
-              ctx.moveTo(arrowInfo.x0, arrowInfo.y0);
-              ctx.lineTo(arrowInfo.x1, arrowInfo.y1);
-              ctx.stroke();
-              // Arrowheads are always solid
-              ctx.setLineDash([]);
-              ctx.lineCap = 'round';
-              ctx.lineJoin = 'round';
-              ctx.beginPath();
-              if (arrowInfo.mode === 'both' && pts.length >= 8) {
-                ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[1].x, pts[1].y); ctx.lineTo(pts[2].x, pts[2].y);
-                ctx.moveTo(pts[5].x, pts[5].y); ctx.lineTo(pts[6].x, pts[6].y); ctx.lineTo(pts[7].x, pts[7].y);
-              } else if (arrowInfo.mode === 'middle' && pts.length >= 7) {
-                ctx.moveTo(pts[2].x, pts[2].y); ctx.lineTo(pts[3].x, pts[3].y); ctx.lineTo(pts[4].x, pts[4].y);
-              } else if (pts.length >= 5) {
-                ctx.moveTo(pts[2].x, pts[2].y); ctx.lineTo(pts[3].x, pts[3].y); ctx.lineTo(pts[4].x, pts[4].y);
-              }
-              ctx.stroke();
-              ctx.restore();
-              return;
-            }
             if (stroke.arrowHeadSide === 'start' && pts.length >= 5) {
               ctx.lineWidth = stroke.width;
               // Shaft stays dashed (from tip pts[3] to end)
@@ -9392,6 +9424,31 @@
               ctx.lineJoin = 'round';
               ctx.beginPath();
               ctx.moveTo(pts[n - 3].x, pts[n - 3].y); ctx.lineTo(pts[n - 2].x, pts[n - 2].y); ctx.lineTo(pts[n - 1].x, pts[n - 1].y);
+              ctx.stroke();
+              ctx.restore();
+              return;
+            }
+            const arrowInfo = detectArrowStrokeInfo(stroke);
+            if (arrowInfo) {
+              ctx.lineWidth = stroke.width;
+              // Shaft stays dashed
+              ctx.beginPath();
+              ctx.moveTo(arrowInfo.x0, arrowInfo.y0);
+              ctx.lineTo(arrowInfo.x1, arrowInfo.y1);
+              ctx.stroke();
+              // Arrowheads are always solid
+              ctx.setLineDash([]);
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              ctx.beginPath();
+              if (arrowInfo.mode === 'both' && pts.length >= 8) {
+                ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[1].x, pts[1].y); ctx.lineTo(pts[2].x, pts[2].y);
+                ctx.moveTo(pts[5].x, pts[5].y); ctx.lineTo(pts[6].x, pts[6].y); ctx.lineTo(pts[7].x, pts[7].y);
+              } else if (arrowInfo.mode === 'middle' && pts.length >= 7) {
+                ctx.moveTo(pts[2].x, pts[2].y); ctx.lineTo(pts[3].x, pts[3].y); ctx.lineTo(pts[4].x, pts[4].y);
+              } else if (pts.length >= 5) {
+                ctx.moveTo(pts[2].x, pts[2].y); ctx.lineTo(pts[3].x, pts[3].y); ctx.lineTo(pts[4].x, pts[4].y);
+              }
               ctx.stroke();
               ctx.restore();
               return;
@@ -10056,6 +10113,38 @@
             ctx.restore();
           }
         }
+        if (state.tool === 'trim' && state.trimMode === 'split' && state.splitTargetId && state.splitTargetPageIdx === pageIdx) {
+          const zSplitHl = isInfinite ? state.zoom : 1;
+          const sLayer = getActiveLayer(page);
+          const targetSt = sLayer?.strokes?.find(s => s.id === state.splitTargetId);
+          if (targetSt && targetSt.points && targetSt.points.length >= 2) {
+            ctx.save();
+            ctx.strokeStyle = '#38bdf8';
+            ctx.globalAlpha = 0.48;
+            ctx.lineWidth = (targetSt.width || 2) + 5 / zSplitHl;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(targetSt.points[0].x, targetSt.points[0].y);
+            for (let i = 1; i < targetSt.points.length; i++) ctx.lineTo(targetSt.points[i].x, targetSt.points[i].y);
+            if (targetSt.closed) ctx.closePath();
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+        if (state.tool === 'trim' && state.trimMode === 'split' && state.splitFirstPt && state.splitFirstPt.pageIdx === pageIdx && state.splitFirstPt.strokeId === state.splitTargetId) {
+          const zFp = isInfinite ? state.zoom : 1;
+          const fp = state.splitFirstPt;
+          ctx.save();
+          ctx.fillStyle = '#f59e0b';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.8 / zFp;
+          ctx.beginPath();
+          ctx.arc(fp.x, fp.y, 5.5 / zFp, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
         if (state.tool === 'trim' && state.trimMode === 'split' && state.splitPreview && state.splitPreview.pageIdx === pageIdx) {
           const zSplit = isInfinite ? state.zoom : 1;
           const sp = state.splitPreview;
@@ -10385,6 +10474,126 @@
           }
         } // end unified z-order render loop
 
+        // Helper: collect AutoCAD-style box-select matches (L->R window, R->L crossing)
+        const collectBoxItems = (l, xA, yA, xB, yB) => {
+          const out = [];
+          if (!l) return out;
+          const rx = Math.min(xA, xB), ry = Math.min(yA, yB);
+          const rx2 = Math.max(xA, xB), ry2 = Math.max(yA, yB);
+          const isCrossing = xB < xA;
+          const segIntersectsBox = (x1, y1, x2, y2) => {
+            let t0 = 0, t1 = 1;
+            const dx = x2 - x1, dy = y2 - y1;
+            const checks = [[-dx, x1 - rx], [dx, rx2 - x1], [-dy, y1 - ry], [dy, ry2 - y1]];
+            for (const [p, q] of checks) {
+              if (p === 0) { if (q < 0) return false; }
+              else {
+                const r = q / p;
+                if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+                else { if (r < t0) return false; if (r < t1) t1 = r; }
+              }
+            }
+            return t0 <= t1;
+          };
+          const rectMatch = (ox0, oy0, ox1, oy1) => isCrossing
+            ? (ox0 <= rx2 && ox1 >= rx && oy0 <= ry2 && oy1 >= ry)
+            : (ox0 >= rx && ox1 <= rx2 && oy0 >= ry && oy1 <= ry2);
+          for (const st of (l.strokes || [])) {
+            const pts = st.points || [];
+            if (pts.length === 0) continue;
+            if (isCrossing) {
+              let hit = false;
+              if (pts.length === 1) hit = pts[0].x >= rx && pts[0].x <= rx2 && pts[0].y >= ry && pts[0].y <= ry2;
+              else {
+                for (let i = 0; i < pts.length - 1; i++) {
+                  if (segIntersectsBox(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y)) { hit = true; break; }
+                }
+              }
+              if (hit) out.push({ kind: 'stroke', id: st.id });
+            } else if (pts.every(p => p.x >= rx && p.x <= rx2 && p.y >= ry && p.y <= ry2)) {
+              out.push({ kind: 'stroke', id: st.id });
+            }
+          }
+          for (const t of (l.texts || [])) {
+            const tw = t._w || t.w || 60, th = t._h || t.h || 24;
+            if (rectMatch(t.x, t.y, t.x + tw, t.y + th)) out.push({ kind: 'text', id: t.id });
+          }
+          for (const eq of (l.equations || [])) {
+            if (rectMatch(eq.x, eq.y, eq.x + eq.w, eq.y + eq.h)) out.push({ kind: 'eq', id: eq.id });
+          }
+          for (const im of (l.images || [])) {
+            if (rectMatch(im.x, im.y, im.x + im.w, im.y + im.h)) out.push({ kind: 'image', id: im.id });
+          }
+          for (const fl of (l.fills || [])) {
+            if (rectMatch(fl.x, fl.y, fl.x + fl.w, fl.y + fl.h)) out.push({ kind: 'fill', id: fl.id });
+          }
+          for (const d of (l.dims || [])) {
+            const db = getDimBBox(d);
+            if (rectMatch(db.x0, db.y0, db.x1, db.y1)) out.push({ kind: 'dim', id: d.id });
+          }
+          return out;
+        };
+
+        const drawHighlightItems = (l, items, zH, strokeCol, fillCol) => {
+          if (!l || !items || items.length === 0) return;
+          const byKind = { stroke: new Set(), text: new Set(), eq: new Set(), image: new Set(), fill: new Set(), dim: new Set() };
+          for (const it of items) {
+            if (byKind[it.kind]) byKind[it.kind].add(it.id);
+          }
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          if (byKind.stroke.size > 0 && l.strokes) {
+            for (const st of l.strokes) {
+              if (!byKind.stroke.has(st.id) || !st.points || st.points.length === 0) continue;
+              ctx.strokeStyle = strokeCol;
+              ctx.fillStyle = strokeCol;
+              if (st.points.length === 1) {
+                ctx.globalAlpha = 0.45;
+                ctx.beginPath();
+                ctx.arc(st.points[0].x, st.points[0].y, Math.max(4 / zH, (st.width || 2) * 0.5 + 3 / zH), 0, Math.PI * 2);
+                ctx.fill();
+              } else {
+                ctx.globalAlpha = 0.42;
+                ctx.lineWidth = (st.width || 2) + 5 / zH;
+                ctx.beginPath();
+                ctx.moveTo(st.points[0].x, st.points[0].y);
+                for (let i = 1; i < st.points.length; i++) ctx.lineTo(st.points[i].x, st.points[i].y);
+                if (st.closed) ctx.closePath();
+                ctx.stroke();
+              }
+            }
+          }
+          const drawBox = (x, y, w, h) => {
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = fillCol;
+            ctx.strokeStyle = strokeCol;
+            ctx.lineWidth = 1.6 / zH;
+            ctx.fillRect(x - 2 / zH, y - 2 / zH, w + 4 / zH, h + 4 / zH);
+            ctx.strokeRect(x - 2 / zH, y - 2 / zH, w + 4 / zH, h + 4 / zH);
+          };
+          if (byKind.text.size > 0 && l.texts) {
+            for (const t of l.texts) if (byKind.text.has(t.id)) drawBox(t.x, t.y, t._w || t.w || 60, t._h || t.h || 24);
+          }
+          if (byKind.eq.size > 0 && l.equations) {
+            for (const eq of l.equations) if (byKind.eq.has(eq.id)) drawBox(eq.x, eq.y, eq.w, eq.h);
+          }
+          if (byKind.image.size > 0 && l.images) {
+            for (const im of l.images) if (byKind.image.has(im.id)) drawBox(im.x, im.y, im.w, im.h);
+          }
+          if (byKind.fill.size > 0 && l.fills) {
+            for (const fl of l.fills) if (byKind.fill.has(fl.id)) drawBox(fl.x, fl.y, fl.w, fl.h);
+          }
+          if (byKind.dim.size > 0 && l.dims) {
+            for (const d of l.dims) {
+              if (!byKind.dim.has(d.id)) continue;
+              const db = getDimBBox(d);
+              drawBox(db.x0, db.y0, db.x1 - db.x0, db.y1 - db.y0);
+            }
+          }
+          ctx.restore();
+        };
+
         // Unified Selection Bounding Box & 4 Corner Control Points (hidden on PDF export)
         if (!forExport && !selDragSkipSet && state.tool !== 'node-edit' && state.selection && state.selection.pageIdx === pageIdx && state.selection.items.length > 0) {
           const b = getSelectionBounds(page);
@@ -10393,6 +10602,8 @@
             const lockInfo = getSelectionLockState(page);
             const isSelLocked = lockInfo.allLocked;
             const borderCol = isSelLocked ? '#f59e0b' : '#38bdf8';
+            const fillCol = isSelLocked ? 'rgba(245, 158, 11, 0.10)' : 'rgba(56, 189, 248, 0.10)';
+            drawHighlightItems(getActiveLayer(page), state.selection.items, z, borderCol, fillCol);
             ctx.save();
             ctx.strokeStyle = borderCol;
             ctx.lineWidth = 1.5 / z;
@@ -10528,12 +10739,15 @@
             const rh = Math.abs(activePointer.curY - activePointer.startY);
             const isCrossing = activePointer.curX < activePointer.startX;
             ctx.save();
+            const liveItems = collectBoxItems(getActiveLayer(page), activePointer.startX, activePointer.startY, activePointer.curX, activePointer.curY);
             if (isCrossing) {
+              drawHighlightItems(getActiveLayer(page), liveItems, z, '#22c55e', 'rgba(34, 197, 94, 0.10)');
               // Right-to-left: AutoCAD crossing selection (dashed green, touches/intersects)
               ctx.fillStyle = 'rgba(34, 197, 94, 0.14)';
               ctx.strokeStyle = '#22c55e';
               ctx.setLineDash([5 / z, 3 / z]);
             } else {
+              drawHighlightItems(getActiveLayer(page), liveItems, z, '#38bdf8', 'rgba(56, 189, 248, 0.10)');
               // Left-to-right: AutoCAD window selection (solid blue, fully contained)
               ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
               ctx.strokeStyle = '#38bdf8';
@@ -12131,16 +12345,96 @@
           // AutoCAD Quick Trim / Split Stroke
           if (state.tool === 'trim') {
             if (state.trimMode === 'split') {
-              const splitPreviewHit = findSplitTarget(page, activeLayer, pt, 14 / z);
-              if (splitPreviewHit) {
-                pushUndoSnapshot();
-                const didSplit = applySplitAtPoint(page, activeLayer, pt, 14 / z);
-                state.splitPreview = null;
-                if (didSplit) {
-                  scheduleSave();
+              // Step 1: If no stroke is selected yet (or on another page), select a single stroke first
+              const hasTargetHere = state.splitTargetId && state.splitTargetPageIdx === pageIdx &&
+                (activeLayer.strokes || []).some(s => s.id === state.splitTargetId && !s.locked);
+              if (!hasTargetHere) {
+                const picked = findSplitTarget(page, activeLayer, pt, 14 / z);
+                if (picked) {
+                  state.splitTargetId = picked.stroke.id;
+                  state.splitTargetPageIdx = pageIdx;
+                  state.splitPreview = null;
+                  state.geoSnapPoint = null;
+                  showToast('Stroke selected — click on it to split');
                   renderActiveView();
-                  showToast('Stroke split');
+                } else {
+                  state.splitTargetId = null;
+                  state.splitTargetPageIdx = null;
+                  state.splitPreview = null;
+                  state.geoSnapPoint = null;
+                  showToast('Click a stroke first to select it for splitting');
                 }
+                activePointer = { id: e.pointerId, mode: 'split-noop', pageIdx };
+                return;
+              }
+              // Step 2: Split ONLY the selected stroke (with full snapping)
+              const snappedSplitPt = snapGeoPoint(pt, page, z);
+              const splitHit = findSplitTarget(page, activeLayer, snappedSplitPt, 14 / z, state.splitTargetId);
+              if (splitHit) {
+                if (splitHit.isClosed) {
+                  // Closed stroke (circle/square/polygon): requires 2 distinct points to split into 2 pieces
+                  const hasFirst = state.splitFirstPt && state.splitFirstPt.strokeId === state.splitTargetId && state.splitFirstPt.pageIdx === pageIdx;
+                  if (!hasFirst) {
+                    state.splitFirstPt = {
+                      strokeId: state.splitTargetId,
+                      pageIdx,
+                      sClick: splitHit.sClick,
+                      x: splitHit.splitPt.x,
+                      y: splitHit.splitPt.y
+                    };
+                    state.splitPreview = null;
+                    state.geoSnapPoint = null;
+                    renderActiveView();
+                    showToast('Closed shape: click a second point on it to split into two pieces');
+                  } else {
+                    const sA = state.splitFirstPt.sClick;
+                    const sB = splitHit.sClick;
+                    const directDist = Math.abs(sB - sA);
+                    const wrapDist = splitHit.total - directDist;
+                    if (directDist < 2 || wrapDist < 2) {
+                      showToast('Pick a different second point to split into two pieces');
+                    } else {
+                      pushUndoSnapshot();
+                      const didSplit = applyClosedSplitByArcs(activeLayer, splitHit, sA, sB);
+                      state.splitPreview = null;
+                      state.splitFirstPt = null;
+                      state.geoSnapPoint = null;
+                      if (didSplit) {
+                        state.splitTargetId = null;
+                        state.splitTargetPageIdx = null;
+                        scheduleSave();
+                        renderActiveView();
+                        showToast('Closed stroke split into two pieces');
+                      }
+                    }
+                  }
+                } else if (splitHit.tooCloseToEnd) {
+                  // Don't split or deselect — let user click another point on the same stroke
+                  showToast('Click a point away from the ends to split into two pieces');
+                } else {
+                  pushUndoSnapshot();
+                  const didSplit = applySplitAtPoint(page, activeLayer, snappedSplitPt, 14 / z, state.splitTargetId);
+                  state.splitPreview = null;
+                  state.splitFirstPt = null;
+                  state.geoSnapPoint = null;
+                  if (didSplit) {
+                    state.splitTargetId = null;
+                    state.splitTargetPageIdx = null;
+                    scheduleSave();
+                    renderActiveView();
+                    showToast('Stroke split');
+                  } else {
+                    showToast('Click another point on the stroke to split it');
+                  }
+                }
+              } else {
+                // Clicked away from the selected stroke — clear selection so user can pick another
+                state.splitTargetId = null;
+                state.splitTargetPageIdx = null;
+                state.splitFirstPt = null;
+                state.splitPreview = null;
+                state.geoSnapPoint = null;
+                renderActiveView();
               }
               activePointer = { id: e.pointerId, mode: 'split-noop', pageIdx };
               return;
@@ -12396,12 +12690,24 @@
               const activeL = getActiveLayer(pg);
               const p = getCanvasPoint(canvas, e, isInf);
               if (state.trimMode === 'split') {
-                const res = findSplitTarget(pg, activeL, p, 14 / (isInf ? state.zoom : 1));
-                const nextPrev = res ? { pageIdx: pgIdx, x: res.splitPt.x, y: res.splitPt.y } : null;
+                const zSplit = isInf ? state.zoom : 1;
+                const hasTargetHere = state.splitTargetId && state.splitTargetPageIdx === pgIdx &&
+                  (activeL.strokes || []).some(s => s.id === state.splitTargetId && !s.locked);
+                const prevSnap = state.geoSnapPoint;
+                let nextPrev = null;
+                if (hasTargetHere) {
+                  const snappedP = snapGeoPoint(p, pg, zSplit);
+                  const res = findSplitTarget(pg, activeL, snappedP, 14 / zSplit, state.splitTargetId);
+                  nextPrev = (res && !res.tooCloseToEnd) ? { pageIdx: pgIdx, x: res.splitPt.x, y: res.splitPt.y } : null;
+                } else {
+                  state.geoSnapPoint = null;
+                }
                 const hadPrev = !!state.splitPreview;
+                const snapChanged = !!prevSnap !== !!state.geoSnapPoint ||
+                  (prevSnap && state.geoSnapPoint && (prevSnap.x !== state.geoSnapPoint.x || prevSnap.y !== state.geoSnapPoint.y));
                 state.splitPreview = nextPrev;
                 state.trimPreview = null;
-                if (hadPrev || nextPrev) scheduleFastOverlay(pgIdx);
+                if (hadPrev || nextPrev || snapChanged) scheduleFastOverlay(pgIdx);
               } else {
                 const res = findTrimTarget(pg, activeL, p, 14 / (isInf ? state.zoom : 1));
                 const nextPrev = res ? { pageIdx: pgIdx, points: res.previewPts } : null;
@@ -13086,8 +13392,87 @@
               const ry = Math.min(activePointer.startY, activePointer.curY);
               const rw = Math.abs(activePointer.curX - activePointer.startX);
               const rh = Math.abs(activePointer.curY - activePointer.startY);
+              const rx2 = rx + rw, ry2 = ry + rh;
               const isCrossing = activePointer.curX < activePointer.startX;
+              const hlStroke = isCrossing ? '#22c55e' : '#38bdf8';
+              const hlFill = isCrossing ? 'rgba(34, 197, 94, 0.10)' : 'rgba(56, 189, 248, 0.10)';
+              const livePg = getActiveNote()?.pages[activePointer.pageIdx];
+              const liveL = livePg ? getActiveLayer(livePg) : null;
               mctx.save();
+              if (liveL) {
+                const segHit = (x1, y1, x2, y2) => {
+                  let t0 = 0, t1 = 1;
+                  const dx = x2 - x1, dy = y2 - y1;
+                  for (const [p0, q0] of [[-dx, x1 - rx], [dx, rx2 - x1], [-dy, y1 - ry], [dy, ry2 - y1]]) {
+                    if (p0 === 0) { if (q0 < 0) return false; }
+                    else {
+                      const r = q0 / p0;
+                      if (p0 < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+                      else { if (r < t0) return false; if (r < t1) t1 = r; }
+                    }
+                  }
+                  return t0 <= t1;
+                };
+                const rectMatch = (ox0, oy0, ox1, oy1) => isCrossing
+                  ? (ox0 <= rx2 && ox1 >= rx && oy0 <= ry2 && oy1 >= ry)
+                  : (ox0 >= rx && ox1 <= rx2 && oy0 >= ry && oy1 <= ry2);
+                mctx.lineCap = 'round';
+                mctx.lineJoin = 'round';
+                for (const st of (liveL.strokes || [])) {
+                  const pts = st.points || [];
+                  if (pts.length === 0) continue;
+                  let hit = false;
+                  if (isCrossing) {
+                    if (pts.length === 1) hit = pts[0].x >= rx && pts[0].x <= rx2 && pts[0].y >= ry && pts[0].y <= ry2;
+                    else {
+                      for (let i = 0; i < pts.length - 1; i++) {
+                        if (segHit(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y)) { hit = true; break; }
+                      }
+                    }
+                  } else {
+                    hit = pts.every(p0 => p0.x >= rx && p0.x <= rx2 && p0.y >= ry && p0.y <= ry2);
+                  }
+                  if (!hit) continue;
+                  mctx.strokeStyle = hlStroke;
+                  mctx.fillStyle = hlStroke;
+                  if (pts.length === 1) {
+                    mctx.globalAlpha = 0.45;
+                    mctx.beginPath();
+                    mctx.arc(pts[0].x, pts[0].y, Math.max(4 / z, (st.width || 2) * 0.5 + 3 / z), 0, Math.PI * 2);
+                    mctx.fill();
+                  } else {
+                    mctx.globalAlpha = 0.42;
+                    mctx.lineWidth = (st.width || 2) + 5 / z;
+                    mctx.beginPath();
+                    mctx.moveTo(pts[0].x, pts[0].y);
+                    for (let i = 1; i < pts.length; i++) mctx.lineTo(pts[i].x, pts[i].y);
+                    if (st.closed) mctx.closePath();
+                    mctx.stroke();
+                  }
+                }
+                if (activePointer.mode === 'box-select') {
+                  mctx.globalAlpha = 1;
+                  mctx.fillStyle = hlFill;
+                  mctx.strokeStyle = hlStroke;
+                  mctx.lineWidth = 1.6 / z;
+                  const hb = (bx, by, bw, bh) => {
+                    mctx.fillRect(bx - 2 / z, by - 2 / z, bw + 4 / z, bh + 4 / z);
+                    mctx.strokeRect(bx - 2 / z, by - 2 / z, bw + 4 / z, bh + 4 / z);
+                  };
+                  for (const t of (liveL.texts || [])) {
+                    const tw = t._w || t.w || 60, th = t._h || t.h || 24;
+                    if (rectMatch(t.x, t.y, t.x + tw, t.y + th)) hb(t.x, t.y, tw, th);
+                  }
+                  for (const eq of (liveL.equations || [])) if (rectMatch(eq.x, eq.y, eq.x + eq.w, eq.y + eq.h)) hb(eq.x, eq.y, eq.w, eq.h);
+                  for (const im of (liveL.images || [])) if (rectMatch(im.x, im.y, im.x + im.w, im.y + im.h)) hb(im.x, im.y, im.w, im.h);
+                  for (const fl of (liveL.fills || [])) if (rectMatch(fl.x, fl.y, fl.x + fl.w, fl.y + fl.h)) hb(fl.x, fl.y, fl.w, fl.h);
+                  for (const d of (liveL.dims || [])) {
+                    const db = getDimBBox(d);
+                    if (rectMatch(db.x0, db.y0, db.x1, db.y1)) hb(db.x0, db.y0, db.x1 - db.x0, db.y1 - db.y0);
+                  }
+                }
+              }
+              mctx.globalAlpha = 1;
               if (isCrossing) {
                 mctx.fillStyle = 'rgba(34, 197, 94, 0.14)';
                 mctx.strokeStyle = '#22c55e';
@@ -14014,9 +14399,10 @@
             geoSnapCache = null;
             state.geoSnapPoint = null;
           }
-          if (state.tool === 'trim' && (state.trimPreview || state.splitPreview)) {
+          if (state.tool === 'trim' && (state.trimPreview || state.splitPreview || state.geoSnapPoint)) {
             state.trimPreview = null;
             state.splitPreview = null;
+            state.geoSnapPoint = null;
             const note = getActiveNote();
             const pgIdx = note?.mode === 'infinite' ? 0 : fixedPageIdx;
             renderSinglePage(pgIdx);
