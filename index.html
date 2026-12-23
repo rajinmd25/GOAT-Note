@@ -8560,9 +8560,17 @@
           el.btnInfinitePageBorders.classList.toggle('active', !!state.showInfinitePageBorders);
         }
 
+        try { localStorage.setItem('goatnote_opening_note', String(note.id)); } catch {}
         renderNotesList();
         rebuildOrRenderPages();
         renderLayersPanel();
+        setTimeout(() => {
+          try {
+            if (localStorage.getItem('goatnote_opening_note') === String(note.id)) {
+              localStorage.removeItem('goatnote_opening_note');
+            }
+          } catch {}
+        }, 1500);
       }
 
       el.btnSidebarToggle.addEventListener('click', () => {
@@ -8657,6 +8665,11 @@
           const total = pdf.numPages;
           const pages = [];
 
+          const qualityScale = total >= 120 ? 1.25 : (total >= 50 ? 1.45 : 1.8);
+          const jpegQuality = total >= 120 ? 0.78 : (total >= 50 ? 0.82 : 0.88);
+          const off = document.createElement('canvas');
+          const offCtx = off.getContext('2d');
+
           for (let i = 1; i <= total; i++) {
             showToast(`Loading PDF page ${i} of ${total}…`, 5000);
             const page = await pdf.getPage(i);
@@ -8665,24 +8678,30 @@
             const logicalScale = targetW / baseVp.width;
             const targetH = Math.round(baseVp.height * logicalScale);
 
-            const renderScale = logicalScale * 1.8;
+            const renderScale = logicalScale * qualityScale;
             const renderVp = page.getViewport({ scale: renderScale });
-            const off = document.createElement('canvas');
             off.width = Math.round(renderVp.width);
             off.height = Math.round(renderVp.height);
-            await page.render({ canvasContext: off.getContext('2d'), viewport: renderVp }).promise;
+            await page.render({ canvasContext: offCtx, viewport: renderVp }).promise;
+
+            const bgDataUrl = off.toDataURL('image/jpeg', jpegQuality);
+            off.width = 0;
+            off.height = 0;
+            if (typeof page.cleanup === 'function') page.cleanup();
 
             pages.push({
               id: uid('page'),
               strokes: [],
               images: [],
-              bgDataUrl: off.toDataURL('image/jpeg', 0.88),
+              bgDataUrl,
               w: targetW,
               h: targetH,
               pdfW: baseVp.width,
               pdfH: baseVp.height
             });
+            if (i % 5 === 0) await new Promise(r => setTimeout(r, 0));
           }
+          if (typeof pdf.destroy === 'function') await pdf.destroy();
 
           const title = file.name.replace(/\.pdf$/i, '') || 'PDF Note';
           const first = pages[0];
@@ -10632,6 +10651,72 @@
         }
       }
 
+      const pageCanvasState = {
+        noteId: null,
+        mounted: new Set(),
+        observer: null
+      };
+
+      function computePageBackingSize(dispW, dispH, dpr) {
+        // Cap backing pixel buffer so high zoom in Page Mode stays smooth without bloating GPU/RAM
+        const MAX_PAGE_DIM = 3600;
+        const MAX_PAGE_AREA = 8000000;
+        let bw = Math.max(1, Math.round(dispW * dpr));
+        let bh = Math.max(1, Math.round(dispH * dpr));
+        const dimScale = Math.min(1, MAX_PAGE_DIM / bw, MAX_PAGE_DIM / bh);
+        if (dimScale < 1) {
+          bw = Math.max(1, Math.round(bw * dimScale));
+          bh = Math.max(1, Math.round(bh * dimScale));
+        }
+        if (bw * bh > MAX_PAGE_AREA) {
+          const areaScale = Math.sqrt(MAX_PAGE_AREA / (bw * bh));
+          bw = Math.max(1, Math.round(bw * areaScale));
+          bh = Math.max(1, Math.round(bh * areaScale));
+        }
+        return { bw, bh };
+      }
+
+      function mountPageCanvas(note, idx) {
+        if (!note || note.mode === 'infinite') return;
+        const canvas = el.pageScrollArea.querySelector(`canvas.draw-canvas[data-page-index="${idx}"]`);
+        if (!canvas) return;
+        if (canvas.dataset.allocated === '1' && canvas.width > 0 && canvas.height > 0) {
+          pageCanvasState.mounted.add(idx);
+          return;
+        }
+        const dpr = window.devicePixelRatio || 1;
+        const dispW = Number(canvas.dataset.dispW) || Math.round((note.pages[idx]?.w || note.pageConfig.w) * state.zoom);
+        const dispH = Number(canvas.dataset.dispH) || Math.round((note.pages[idx]?.h || note.pageConfig.h) * state.zoom);
+        const { bw, bh } = computePageBackingSize(dispW, dispH, dpr);
+        canvas.width = bw;
+        canvas.height = bh;
+        canvas.dataset.allocated = '1';
+        const laserCanvas = el.pageScrollArea.querySelector(`canvas.laser-overlay-canvas[data-page-index="${idx}"]`);
+        if (laserCanvas) {
+          laserCanvas.width = bw;
+          laserCanvas.height = bh;
+        }
+        pageCanvasState.mounted.add(idx);
+        renderSinglePage(idx, canvas);
+      }
+
+      function unmountPageCanvas(idx) {
+        if (activePointer && activePointer.pageIdx === idx) return;
+        if (state.selection && state.selection.pageIdx === idx) return;
+        const canvas = el.pageScrollArea.querySelector(`canvas.draw-canvas[data-page-index="${idx}"]`);
+        if (canvas && canvas.dataset.allocated === '1') {
+          canvas.width = 0;
+          canvas.height = 0;
+          canvas.dataset.allocated = '0';
+        }
+        const laserCanvas = el.pageScrollArea.querySelector(`canvas.laser-overlay-canvas[data-page-index="${idx}"]`);
+        if (laserCanvas && (laserCanvas.width > 0 || laserCanvas.height > 0)) {
+          laserCanvas.width = 0;
+          laserCanvas.height = 0;
+        }
+        pageCanvasState.mounted.delete(idx);
+      }
+
       function renderSinglePage(pageIdx, cachedCanvas = null) {
         invalidateOverlayCache();
         const note = getActiveNote();
@@ -10648,6 +10733,7 @@
           const canvas = cachedCanvas || el.pageScrollArea.querySelector(`canvas.draw-canvas[data-page-index="${pageIdx}"]`);
           const page = note.pages[pageIdx];
           if (!canvas || !page) return;
+          if (canvas.dataset.allocated === '0' || canvas.width < 1 || canvas.height < 1) return;
           const cfg = note.pageConfig;
           const pw = page.w || cfg.w;
           const ph = page.h || cfg.h;
@@ -10667,8 +10753,12 @@
         if (note.mode === 'infinite') {
           renderSinglePage(0);
         } else {
-          const canvases = el.pageScrollArea.querySelectorAll('canvas.draw-canvas');
-          canvases.forEach((canvasEl, idx) => renderSinglePage(idx, canvasEl));
+          if (pageCanvasState.mounted.size > 0) {
+            pageCanvasState.mounted.forEach((idx) => renderSinglePage(idx));
+          } else {
+            const canvases = el.pageScrollArea.querySelectorAll('canvas.draw-canvas');
+            canvases.forEach((canvasEl, idx) => renderSinglePage(idx, canvasEl));
+          }
         }
       }
 
@@ -10689,12 +10779,21 @@
       }
 
       function buildPageModeDOM(note) {
+        if (pageCanvasState.observer) {
+          pageCanvasState.observer.disconnect();
+          pageCanvasState.observer = null;
+        }
+        pageCanvasState.mounted.clear();
+        pageCanvasState.noteId = note.id;
+
         el.pageScrollArea.style.transform = '';
         el.pageScrollArea.style.transformOrigin = '';
         el.pageScrollArea.innerHTML = '';
         const cfg = note.pageConfig;
         const dpr = window.devicePixelRatio || 1;
+        const useLazy = note.pages.length > 6 && typeof IntersectionObserver !== 'undefined';
 
+        const wrappers = [];
         note.pages.forEach((page, idx) => {
           const pw = page.w || cfg.w;
           const ph = page.h || cfg.h;
@@ -10704,6 +10803,7 @@
           wrapper.className = 'page-wrapper';
           wrapper.style.width = dispW + 'px';
           wrapper.style.height = dispH + 'px';
+          wrapper.dataset.pageIndex = idx;
 
           const tag = document.createElement('div');
           tag.className = 'page-header-tag';
@@ -10726,41 +10826,42 @@
 
           const canvas = document.createElement('canvas');
           canvas.className = 'draw-canvas';
-          // Cap backing pixel buffer so high zoom in Page Mode stays smooth without bloating GPU/RAM
-          const MAX_PAGE_DIM = 3600;
-          const MAX_PAGE_AREA = 8000000;
-          let bw = Math.max(1, Math.round(dispW * dpr));
-          let bh = Math.max(1, Math.round(dispH * dpr));
-          const dimScale = Math.min(1, MAX_PAGE_DIM / bw, MAX_PAGE_DIM / bh);
-          if (dimScale < 1) {
-            bw = Math.max(1, Math.round(bw * dimScale));
-            bh = Math.max(1, Math.round(bh * dimScale));
-          }
-          if (bw * bh > MAX_PAGE_AREA) {
-            const areaScale = Math.sqrt(MAX_PAGE_AREA / (bw * bh));
-            bw = Math.max(1, Math.round(bw * areaScale));
-            bh = Math.max(1, Math.round(bh * areaScale));
-          }
-          canvas.width = bw;
-          canvas.height = bh;
           canvas.style.width = dispW + 'px';
           canvas.style.height = dispH + 'px';
           canvas.dataset.pageIndex = idx;
           canvas.dataset.logicalW = pw;
           canvas.dataset.logicalH = ph;
+          canvas.dataset.dispW = dispW;
+          canvas.dataset.dispH = dispH;
 
           const laserCanvas = document.createElement('canvas');
           laserCanvas.className = 'laser-overlay-canvas';
-          laserCanvas.width = canvas.width;
-          laserCanvas.height = canvas.height;
           laserCanvas.style.width = dispW + 'px';
           laserCanvas.style.height = dispH + 'px';
           laserCanvas.dataset.pageIndex = idx;
+
+          if (useLazy) {
+            // Allocate 0 bytes until page scrolls near viewport (prevents iPad/Safari OOM on large PDFs)
+            canvas.width = 0;
+            canvas.height = 0;
+            canvas.dataset.allocated = '0';
+            laserCanvas.width = 0;
+            laserCanvas.height = 0;
+          } else {
+            const { bw, bh } = computePageBackingSize(dispW, dispH, dpr);
+            canvas.width = bw;
+            canvas.height = bh;
+            canvas.dataset.allocated = '1';
+            laserCanvas.width = bw;
+            laserCanvas.height = bh;
+            pageCanvasState.mounted.add(idx);
+          }
 
           attachCanvasPointerHandlers(canvas, idx);
           wrapper.appendChild(canvas);
           wrapper.appendChild(laserCanvas);
           el.pageScrollArea.appendChild(wrapper);
+          wrappers.push(wrapper);
         });
 
         const addBar = document.createElement('div');
@@ -10780,7 +10881,34 @@
         el.pageScrollArea.appendChild(addBar);
 
         updateCanvasCursors();
-        renderActiveView();
+
+        if (useLazy) {
+          // Immediately mount the first 3 pages around activePageIndex so screen renders on frame 1
+          const startIdx = Math.max(0, Math.min(note.pages.length - 1, state.activePageIndex || 0));
+          for (let i = Math.max(0, startIdx - 1); i <= Math.min(note.pages.length - 1, startIdx + 2); i++) {
+            mountPageCanvas(note, i);
+          }
+          const observer = new IntersectionObserver((entries) => {
+            if (pageCanvasState.noteId !== note.id) return;
+            for (const entry of entries) {
+              const pIdx = Number(entry.target.dataset.pageIndex);
+              if (Number.isNaN(pIdx)) continue;
+              if (entry.isIntersecting) {
+                mountPageCanvas(note, pIdx);
+              } else {
+                unmountPageCanvas(pIdx);
+              }
+            }
+          }, {
+            root: el.pageScrollArea,
+            rootMargin: '900px 0px 900px 0px',
+            threshold: 0
+          });
+          pageCanvasState.observer = observer;
+          wrappers.forEach(w => observer.observe(w));
+        } else {
+          renderActiveView();
+        }
       }
 
       // =====================================================================
@@ -14869,7 +14997,25 @@
         updateFolderUI();
         const sorted = [...state.notes].sort((a, b) => b.updatedAt - a.updatedAt);
         updateToolbarUI();
-        openNote(sorted[0].id);
+        let safeMode = false;
+        let crashedNoteId = null;
+        try {
+          safeMode = new URLSearchParams(window.location.search).get('safe') === '1';
+          crashedNoteId = localStorage.getItem('goatnote_opening_note');
+          if (crashedNoteId) localStorage.removeItem('goatnote_opening_note');
+        } catch {}
+        if (safeMode || crashedNoteId) {
+          const fallbackNote = sorted.find(n => String(n.id) !== String(crashedNoteId) && (n.pages?.length || 0) <= 50) || null;
+          if (fallbackNote) {
+            openNote(fallbackNote.id);
+          } else {
+            renderNotesList();
+            if (el.sidebar) el.sidebar.classList.remove('collapsed');
+          }
+          showToast('Safe startup: skipped reopening the last heavy note after a crash. You can delete or reopen it from the sidebar.', 5200);
+        } else {
+          openNote(sorted[0].id);
+        }
         if (isMobileOrTablet() && !state.fsRootHandle && el.mobileBackupWarnBackdrop) {
           let seen = false;
           try { seen = sessionStorage.getItem('goatnote_mobile_warn_seen') === '1'; } catch {}
