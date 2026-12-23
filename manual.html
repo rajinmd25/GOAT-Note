@@ -386,7 +386,7 @@
       <a href="#geometry-tools">6. Geometry &amp; Drafting Tools</a>
       <a class="toc-sub" href="#geo-instruments">Ruler &amp; Compass</a>
       <a class="toc-sub" href="#dim-tools">Dimensioning Tools</a>
-      <a class="toc-sub" href="#trim-node">Quick Trim &amp; Node Edit</a>
+      <a class="toc-sub" href="#trim-node">Quick Trim, Split &amp; Node Edit</a>
       <a href="#rich-content">7. Text, LaTeX, Images &amp; Graphs</a>
       <a href="#files-sync">8. Files, Folders &amp; Saving</a>
       <a href="#themes-settings">9. Themes &amp; Display Options</a>
@@ -462,7 +462,7 @@
             </ul>
           </li>
           <li><strong>Laser Pointer:</strong> Draws a glowing temporary presentation trail that fades away automatically—perfect for teaching, screen sharing, or explaining diagrams without leaving permanent ink. Click the <em>active</em> Laser button again to open its editable color palette and change the pointer color.</li>
-          <li><strong>Paint Bucket (<kbd>G</kbd>):</strong> Click enclosed regions to fill them. Click the active Paint Bucket button again to choose between <strong>Solid Fill</strong> and <strong>Hatching</strong> patterns.</li>
+          <li><strong>Paint Bucket (<kbd>G</kbd>):</strong> Click any enclosed region to fill it. To ignore overlapping strokes, drag a box with the Paint Bucket (left to right for enclosed strokes, right to left for crossing strokes) to pick specific boundary strokes, then click inside to fill only within those strokes. Drag an empty box or click <strong>Clear Boundary Selection</strong> in the Paint Bucket menu to reset. Click the active Paint Bucket button again to choose between <strong>Solid Fill</strong> and <strong>Hatching</strong> patterns.</li>
         </ul>
       </section>
 
@@ -518,9 +518,10 @@
           <li><strong>CAD Angle Dimension:</strong> Click the <strong>Vertex</strong>, then <strong>Ray 1</strong>, then <strong>Ray 2</strong>, and move your cursor to place the angle arc and readout (supports both minor and reflex angles).</li>
         </ul>
 
-        <h3 id="trim-node">Quick Trim &amp; Node / Endpoint Edit</h3>
+        <h3 id="trim-node">Quick Trim, Split Stroke &amp; Node / Endpoint Edit</h3>
         <ul>
-          <li><strong>Quick Trim (AutoCAD-style):</strong> Hover to preview the highlighted segment between intersections, then click or drag across segments to trim them cleanly.</li>
+          <li><strong>Quick Trim (AutoCAD-style):</strong> Click the Trim button to switch between <strong>Quick Trim</strong> and <strong>Split Stroke</strong>. In Quick Trim, hover to preview the highlighted segment between intersections, then click or drag across segments to trim them cleanly (including dashed arrows).</li>
+          <li><strong>Split Stroke:</strong> Pick <strong>Split Stroke</strong> from the Trim dropdown, hover over any stroke to preview the split marker, and click to split it into two separate strokes right at that point while keeping its style, dashes, and arrowheads.</li>
           <li><strong>Node / Endpoint Edit:</strong> First select the geometry item(s) you want to edit using the main <strong>Select</strong> tool, then click <strong>Node Edit</strong>. The selection bounding box hides while you're in Node Edit so you can drag vertices, endpoints, or curve handles cleanly (or box-select multiple overlapping endpoints on the selected items). Snap guides help you align and extend lines along their exact original angle, and switching back restores the bounding box.</li>
         </ul>
       </section>
@@ -577,7 +578,7 @@
             <tr><td><kbd>V</kbd></td><td>Select / Box Select tool</td></tr>
             <tr><td><kbd>H</kbd> or <kbd>Space</kbd> + Drag</td><td>Pan canvas</td></tr>
             <tr><td><kbd>E</kbd></td><td>Eraser tool</td></tr>
-            <tr><td><kbd>G</kbd></td><td>Paint Bucket (Solid / Hatching)</td></tr>
+            <tr><td><kbd>G</kbd></td><td>Paint Bucket</td></tr>
             <tr><td><kbd>T</kbd></td><td>Add Text Box</td></tr>
             <tr><td><kbd>M</kbd></td><td>Add LaTeX Equation</td></tr>
             <tr><td><kbd>B</kbd></td><td>Toggle Notes Explorer Sidebar</td></tr>
