@@ -388,10 +388,11 @@
       <a class="toc-sub" href="#dim-tools">Dimensioning Tools</a>
       <a class="toc-sub" href="#trim-node">Quick Trim, Split &amp; Node Edit</a>
       <a href="#rich-content">7. Text, LaTeX, Images &amp; Graphs</a>
-      <a href="#files-sync">8. Files, Folders &amp; Saving</a>
-      <a href="#themes-settings">9. Themes &amp; Display Options</a>
-      <a href="#shortcuts">10. Keyboard Shortcuts</a>
-      <a href="#updates-troubleshooting">11. Updates &amp; Troubleshooting</a>
+      <a href="#calculator">8. Scientific Calculator</a>
+      <a href="#files-sync">9. Files, Folders &amp; Saving</a>
+      <a href="#themes-settings">10. Themes &amp; Display Options</a>
+      <a href="#shortcuts">11. Keyboard Shortcuts</a>
+      <a href="#updates-troubleshooting">12. Updates &amp; Troubleshooting</a>
     </aside>
 
     <main class="content">
@@ -421,7 +422,7 @@
           </div>
           <div class="card">
             <h4>Check What's New</h4>
-            <p>Click the version badge in the top-left corner anytime to view the latest app update notes.</p>
+            <p>Click the version badge or <strong>? Manual</strong> link at the bottom of the Explorer sidebar anytime—both stay visible whether you use Browser Storage or a connected local folder.</p>
           </div>
         </div>
       </section>
@@ -431,8 +432,9 @@
         <h2>2. Infinite Canvas &amp; Page Modes</h2>
         <p>Click the mode badge next to the sidebar button in the top-left bar (<code>Infinite</code> or <code>Page</code>) to configure your note's layout and page settings.</p>
         <ul>
-          <li><strong>Infinite Mode:</strong> An endless dot-grid canvas ideal for brainstorming, derivations, and large technical diagrams. Toggle optional A4 page border lines using the grid button in the top-right toolbar when you want visual page boundaries.</li>
+          <li><strong>Infinite Mode:</strong> An endless canvas ideal for brainstorming, derivations, and large technical diagrams. Toggle optional A4 page border lines using the grid button in the top-right toolbar when you want visual page boundaries.</li>
           <li><strong>Page Mode:</strong> Structured pages with consistent dimensions—ideal for lecture handouts, printable notes, and multi-page PDF annotation.</li>
+          <li><strong>Background Color &amp; Style (Both Modes):</strong> Choose from preset swatches or a custom color picker, and toggle between <strong>Clear</strong> (plain page / dot grid) and <strong>Lined</strong> (horizontal notebook rules) inside the Note &amp; Page Settings modal. Line and dot contrast automatically adapts to light or dark backgrounds.</li>
           <li><strong>Navigation:</strong> Pan freely using the <strong>Pan (Hand)</strong> tool, middle-mouse drag, <kbd>Space</kbd> + drag, or scroll wheel. Zoom with <kbd>Ctrl</kbd> + scroll wheel or the bottom-right zoom controls (<code>-</code>, <code>100%</code>, <code>+</code>, <code>Reset</code>).</li>
         </ul>
       </section>
@@ -447,7 +449,7 @@
           <li><strong>Quick Resize:</strong> Hold <kbd>Alt</kbd> + drag on the canvas to resize the active pen width on the fly.</li>
           <li><strong>Highlighter:</strong> Click the Highlighter button to activate, and click it again to customize color, opacity (up to <strong>100%</strong>, <strong>80%</strong> by default), and size. Highlighters automatically render <strong>under strokes and geometry components</strong> and <strong>over any images beneath them</strong> so your writing always stays crisp and readable.</li>
           <li><strong>Stylus Pressure Sensitivity:</strong> Toggle the wave/curve icon in the top-right bar to enable or disable pressure-based line thickness for drawing tablets and pens.</li>
-          <li><strong>Palm Rejection (Stylus Only):</strong> Toggle the nib icon in the top-right bar to ignore finger/palm touch drawing while still allowing stylus and mouse input.</li>
+          <li><strong>Stylus Only Mode (Palm Rejection):</strong> Toggle the nib icon in the top-right bar to prevent accidental drawing with your hand while still letting you <strong>pan, pinch-to-zoom, select, and move objects</strong> with touch.</li>
         </ul>
       </section>
 
@@ -537,16 +539,24 @@
         </ul>
       </section>
 
-      <!-- 8. FILES, FOLDERS & SAVING -->
+      <!-- 8. SCIENTIFIC CALCULATOR -->
+      <section id="calculator">
+        <h2>8. Scientific Calculator</h2>
+        <p>The GOAT Note now includes a built-in floating scientific calculator right inside the workspace, so you can crunch numbers and equations without leaving your notes. It uses a familiar handheld layout and is fully operable from its own keypad, including its menu and setup screens.</p>
+      </section>
+
+      <!-- 9. FILES, FOLDERS & SAVING -->
       <section id="files-sync">
-        <h2>8. Files, Folders &amp; Saving</h2>
+        <h2>9. Files, Folders &amp; Saving</h2>
         <p>Toggle the left Explorer sidebar with the sidebar button or <kbd>B</kbd>.</p>
         <ul>
           <li><strong>Local Folder Sync (Chrome / Edge Desktop):</strong> Connect a folder on your PC to save and organize real folders and <code>.goatnote</code> files directly on your drive. Use the folder toolbar to create subfolders, refresh the tree, or open Folder Settings.</li>
           <li><strong>File Compatibility:</strong> Notes save as <code>.goatnote</code> files. Legacy <code>.inknote</code> and <code>.json</code> files are automatically recognized when opening or importing.</li>
           <li><strong>Renaming &amp; Deleting:</strong> Click the pencil icon (<code>✎</code>) to rename or <code>✕</code> to delete any note, folder, or file—both in <strong>Browser Storage</strong> (where buttons stay visible on phones/tablets) and in connected PC folders. Omitting the extension when renaming a file automatically keeps the original extension.</li>
           <li><strong>Bottom-Left Import &amp; Export (Browser Storage):</strong> When no local PC folder is connected, clearly visible <strong>Import</strong> and <strong>Export</strong> buttons sit at the bottom-left of the Explorer sidebar along with an IndexedDB backup reminder. Once you connect a PC folder on desktop, that footer hides automatically.</li>
-          <li><strong>Open PDF:</strong> Click <strong>Open PDF</strong> in the sidebar to import any multi-page PDF and annotate directly on top of its pages.</li>
+          <li><strong>Open PDF (Instant-Open):</strong> Click <strong>Open PDF</strong> in the sidebar to import any multi-page PDF. The first few pages open right away while the rest load smoothly in the background, prioritizing the pages you're currently viewing.</li>
+          <li><strong>PDF Reading History &amp; Page Jump:</strong> The app remembers where you left off in each PDF and returns you there when you reopen it. In Page Mode, a floating page navigation pill in the bottom-right corner lets you jump to any page or tap <strong>↑</strong> to go straight back to Page 1.</li>
+          <li><strong>Close PDF (×):</strong> Use the red-highlighted <strong>×</strong> button to cleanly close the active PDF from view. Deleting the currently open file also clears it from the workspace immediately.</li>
           <li><strong>Export PDF:</strong> Click the blue Export icon in the top-right corner to export your note as a clean PDF.</li>
           <li><strong>Quiet Auto-Save:</strong> Edits automatically save after a short pause (about 4 seconds of idle time), and any pending changes are automatically flushed when you hide or close the tab.</li>
         </ul>
@@ -554,7 +564,7 @@
 
       <!-- 9. THEMES & DISPLAY OPTIONS -->
       <section id="themes-settings">
-        <h2>9. Themes &amp; Display Options</h2>
+        <h2>10. Themes &amp; Display Options</h2>
         <p>Click the palette icon in the top-right bar to switch between six built-in themes:</p>
         <div class="theme-swatches">
           <div class="swatch"><span class="swatch-dot" style="background:#0b0d11;border-color:#38bdf8;"></span>Midnight Dark</div>
@@ -568,7 +578,7 @@
 
       <!-- 10. KEYBOARD SHORTCUTS -->
       <section id="shortcuts">
-        <h2>10. Keyboard Shortcuts</h2>
+        <h2>11. Keyboard Shortcuts</h2>
         <table>
           <thead>
             <tr><th>Shortcut</th><th>Action</th></tr>
@@ -596,7 +606,7 @@
 
       <!-- 11. UPDATES & TROUBLESHOOTING -->
       <section id="updates-troubleshooting">
-        <h2>11. Updates &amp; Troubleshooting</h2>
+        <h2>12. Updates &amp; Troubleshooting</h2>
         <div class="callout callout-tip">
           <p><strong>Tip: Seeing an older version?</strong></p>
           <p>If a new update was just released and your browser still shows the old version badge, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> (or <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> on Mac) to hard-refresh the page.</p>

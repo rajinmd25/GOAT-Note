@@ -1081,20 +1081,26 @@
     /* Custom Pen & Eraser Cursors */
     .pen-cursor {
       position: fixed;
+      left: 0;
+      top: 0;
       pointer-events: none;
       border-radius: 50%;
-      transform: translate(-50%, -50%);
+      transform: translate3d(-100px, -100px, 0) translate(-50%, -50%);
+      will-change: transform;
       box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(255, 255, 255, 0.35);
       z-index: 50;
       display: none;
     }
     .eraser-cursor {
       position: fixed;
+      left: 0;
+      top: 0;
       pointer-events: none;
       border: 1.5px solid rgba(248, 113, 113, 0.9);
       background: rgba(248, 113, 113, 0.12);
       border-radius: 50%;
-      transform: translate(-50%, -50%);
+      transform: translate3d(-100px, -100px, 0) translate(-50%, -50%);
+      will-change: transform;
       z-index: 50;
       display: none;
     }
@@ -3446,6 +3452,55 @@
       font-size: 12.5px;
       opacity: 0.72;
     }
+
+    /* Page Background Color Swatches & Clear/Lined Toggle */
+    .paper-bg-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .paper-swatches { display: flex; align-items: center; gap: 6px; }
+    .paper-swatch {
+      width: 24px; height: 24px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.22); cursor: pointer;
+      transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s;
+    }
+    .paper-swatch:hover { transform: scale(1.1); }
+    .paper-swatch.active {
+      border-color: var(--accent, #3b82f6);
+      box-shadow: 0 0 0 2px rgba(59,130,246,0.35);
+      transform: scale(1.08);
+    }
+    .paper-color-picker-wrap {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 8px; border-radius: 7px; font-size: 12px;
+      border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.05);
+      cursor: pointer; color: var(--text-primary, #e2e8f0);
+    }
+    .paper-color-picker-wrap input[type="color"] {
+      width: 20px; height: 20px; border: none; padding: 0; background: none; cursor: pointer;
+    }
+    .paper-style-toggle {
+      display: inline-flex; gap: 4px; padding: 3px; border-radius: 8px;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+      width: fit-content;
+    }
+    .paper-style-btn {
+      padding: 5px 14px; border: none; border-radius: 6px; font-size: 12px; font-weight: 600;
+      color: var(--text-secondary, #94a3b8); background: transparent; cursor: pointer;
+      transition: background 0.12s, color 0.12s;
+    }
+    .paper-style-btn.active {
+      background: var(--accent, #3b82f6); color: #fff;
+    }
+
+    /* Calculator SETUP Keypad Hint & Contrast Meter */
+    .cw-setup-hint {
+      margin-top: auto; padding-top: 3px;
+      font-size: 7.5px; text-align: center; opacity: 0.72;
+      border-top: 1px dashed rgba(20,25,17,0.28); white-space: nowrap;
+    }
+    .cw-setup-contrast {
+      display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px;
+    }
+    .cw-contrast-bar { font-size: 11px; font-weight: 700; letter-spacing: 0.5px; }
+    .cw-contrast-val { font-size: 9px; font-weight: 700; opacity: 0.85; }
   </style>
 </head>
 <body>
@@ -4555,6 +4610,35 @@
         </div>
       </div>
 
+      <div id="sharedBgOptionsGroup" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="form-row">
+          <label class="form-label">Background Color</label>
+          <div class="paper-bg-controls">
+            <div class="paper-swatches" id="modalPaperSwatches">
+              <button type="button" class="paper-swatch" data-bg="#161a23" title="Dark (#161a23)" style="background:#161a23;"></button>
+              <button type="button" class="paper-swatch" data-bg="#1e2430" title="Slate (#1e2430)" style="background:#1e2430;"></button>
+              <button type="button" class="paper-swatch" data-bg="#0f1115" title="Charcoal (#0f1115)" style="background:#0f1115;"></button>
+              <button type="button" class="paper-swatch" data-bg="#102a43" title="Blueprint (#102a43)" style="background:#102a43;"></button>
+              <button type="button" class="paper-swatch" data-bg="#ffffff" title="White (#ffffff)" style="background:#ffffff;"></button>
+              <button type="button" class="paper-swatch" data-bg="#faf6ee" title="Cream (#faf6ee)" style="background:#faf6ee;"></button>
+              <button type="button" class="paper-swatch" data-bg="#eef4ee" title="Sage (#eef4ee)" style="background:#eef4ee;"></button>
+            </div>
+            <label class="paper-color-picker-wrap" title="Pick custom background color">
+              <input id="modalPaperBg" type="color" value="#161a23" />
+              <span>Custom</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label class="form-label">Background Style</label>
+          <div class="paper-style-toggle" role="group" aria-label="Background Style">
+            <button type="button" id="btnPaperStyleClear" class="paper-style-btn active" data-style="clear">Clear</button>
+            <button type="button" id="btnPaperStyleLined" class="paper-style-btn" data-style="lined">Lined</button>
+          </div>
+        </div>
+      </div>
+
       <div id="pageOptionsGroup" style="display:none; flex-direction:column; gap:12px;">
         <div class="form-row">
           <label class="form-label">Page Size</label>
@@ -4577,14 +4661,6 @@
             <label class="form-label">Height (px)</label>
             <input id="modalCustomH" class="input-text" type="number" min="200" max="4000" value="1123" />
           </div>
-        </div>
-
-        <div class="form-row">
-          <label class="form-label">Paper Theme (when no template)</label>
-          <select id="modalPaperBg" class="select-input">
-            <option value="#161a23">Dark Paper</option>
-            <option value="#ffffff">White Paper</option>
-          </select>
         </div>
 
         <div class="form-row">
@@ -5549,6 +5625,9 @@
         modalCustomW: document.getElementById('modalCustomW'),
         modalCustomH: document.getElementById('modalCustomH'),
         modalPaperBg: document.getElementById('modalPaperBg'),
+        modalPaperSwatches: document.getElementById('modalPaperSwatches'),
+        btnPaperStyleClear: document.getElementById('btnPaperStyleClear'),
+        btnPaperStyleLined: document.getElementById('btnPaperStyleLined'),
         btnPickTemplate: document.getElementById('btnPickTemplate'),
         btnClearTemplate: document.getElementById('btnClearTemplate'),
         templateFileInput: document.getElementById('templateFileInput'),
@@ -10292,7 +10371,7 @@
         state.penOnly = !state.penOnly;
         dbSetSetting('penOnly', state.penOnly);
         updateToolbarUI();
-        showToast(state.penOnly ? 'Stylus Only mode enabled (touch ignored)' : 'Touch & Stylus drawing enabled');
+        showToast(state.penOnly ? 'Stylus Only enabled — touch pans, zooms & selects' : 'Touch & Stylus drawing enabled');
       });
       el.btnUndo.addEventListener('click', undo);
       el.btnRedo.addEventListener('click', redo);
@@ -11176,6 +11255,29 @@
         el.pageOptionsGroup.style.display = mode === 'page' ? 'flex' : 'none';
       }
 
+      function setModalPaperBg(hex) {
+        const val = (hex || '#161a23').toLowerCase();
+        el.modalPaperBg.value = val;
+        if (el.modalPaperSwatches) {
+          el.modalPaperSwatches.querySelectorAll('.paper-swatch').forEach((btn) => {
+            btn.classList.toggle('active', (btn.dataset.bg || '').toLowerCase() === val);
+          });
+        }
+      }
+      function setModalPaperStyle(styleName) {
+        state.modalPaperBgStyle = styleName === 'lined' ? 'lined' : 'clear';
+        if (el.btnPaperStyleClear) el.btnPaperStyleClear.classList.toggle('active', state.modalPaperBgStyle === 'clear');
+        if (el.btnPaperStyleLined) el.btnPaperStyleLined.classList.toggle('active', state.modalPaperBgStyle === 'lined');
+      }
+      if (el.modalPaperSwatches) {
+        el.modalPaperSwatches.querySelectorAll('.paper-swatch').forEach((btn) => {
+          btn.addEventListener('click', () => setModalPaperBg(btn.dataset.bg));
+        });
+      }
+      el.modalPaperBg.addEventListener('input', () => setModalPaperBg(el.modalPaperBg.value));
+      if (el.btnPaperStyleClear) el.btnPaperStyleClear.addEventListener('click', () => setModalPaperStyle('clear'));
+      if (el.btnPaperStyleLined) el.btnPaperStyleLined.addEventListener('click', () => setModalPaperStyle('lined'));
+
       el.cardModeInfinite.addEventListener('click', () => setModalModeSelection('infinite'));
       el.cardModePage.addEventListener('click', () => setModalModeSelection('page'));
 
@@ -11201,7 +11303,8 @@
           el.customSizeRow.style.display = el.modalPagePreset.value === 'CUSTOM' ? 'grid' : 'none';
           el.modalCustomW.value = cfg.w || 794;
           el.modalCustomH.value = cfg.h || 1123;
-          el.modalPaperBg.value = cfg.bg || '#161a23';
+          setModalPaperBg(cfg.bg || '#161a23');
+          setModalPaperStyle(cfg.bgStyle || 'clear');
           state.modalTemplateDataUrl = cfg.templateDataUrl || null;
           state.modalTemplateW = cfg.w || null;
           state.modalTemplateH = cfg.h || null;
@@ -11214,7 +11317,8 @@
           el.customSizeRow.style.display = 'none';
           el.modalCustomW.value = 794;
           el.modalCustomH.value = 1123;
-          el.modalPaperBg.value = '#161a23';
+          setModalPaperBg('#161a23');
+          setModalPaperStyle('clear');
           state.modalTemplateDataUrl = null;
           state.modalTemplateW = null;
           state.modalTemplateH = null;
@@ -11502,6 +11606,7 @@
           pdfW,
           pdfH,
           bg: el.modalPaperBg.value,
+          bgStyle: state.modalPaperBgStyle || 'clear',
           templateDataUrl: state.modalTemplateDataUrl || null
         };
 
@@ -12622,24 +12727,29 @@
         // Background
         if (isInfinite) {
           const themeVars = (THEMES[state.theme] || THEMES.midnight).vars;
+          const customBg = note.pageConfig?.bg;
+          const infBg = customBg || themeVars['--canvas-bg'];
+          const bgHex = String(infBg || '#161a23').replace('#', '');
+          const fullBgHex = bgHex.length === 3 ? bgHex.split('').map(c => c + c).join('') : bgHex;
+          const infIsDark = fullBgHex.length === 6
+            ? (0.299 * parseInt(fullBgHex.slice(0, 2), 16) + 0.587 * parseInt(fullBgHex.slice(2, 4), 16) + 0.114 * parseInt(fullBgHex.slice(4, 6), 16)) < 140
+            : true;
           ctx.translate(state.panX, state.panY);
           ctx.scale(state.zoom, state.zoom);
           if (dirtyRect) {
             ctx.beginPath();
             ctx.rect(dirtyRect.x0, dirtyRect.y0, dirtyRect.x1 - dirtyRect.x0, dirtyRect.y1 - dirtyRect.y0);
             ctx.clip();
-            ctx.fillStyle = themeVars['--canvas-bg'];
+            ctx.fillStyle = infBg;
             ctx.fillRect(dirtyRect.x0, dirtyRect.y0, dirtyRect.x1 - dirtyRect.x0, dirtyRect.y1 - dirtyRect.y0);
           } else {
-            ctx.fillStyle = themeVars['--canvas-bg'];
+            ctx.fillStyle = infBg;
             ctx.fillRect(-state.panX / state.zoom, -state.panY / state.zoom, logicalW / state.zoom, logicalH / state.zoom);
           }
 
-          // Subtle infinite dot grid (adaptive spacing when zoomed far out; clipped to dirtyRect when erasing)
+          // Adaptive background pattern: Lined notebook rules or Clear dot grid
           let gridStep = 36;
           while (gridStep * state.zoom < 14) gridStep *= 2;
-          const dotSize = Math.max(1.5, 1.5 / Math.min(1, state.zoom));
-          const halfDot = dotSize / 2;
           const gMinX = dirtyRect ? dirtyRect.x0 : -state.panX / state.zoom;
           const gMinY = dirtyRect ? dirtyRect.y0 : -state.panY / state.zoom;
           const gMaxX = dirtyRect ? dirtyRect.x1 : gMinX + logicalW / state.zoom;
@@ -12648,15 +12758,30 @@
           const startY = Math.floor(gMinY / gridStep) * gridStep;
           const endX = gMaxX + gridStep;
           const endY = gMaxY + gridStep;
-          ctx.fillStyle = themeVars['--grid-dot'];
-          ctx.beginPath();
-          for (let gx = startX; gx < endX; gx += gridStep) {
-            const dx = gx - halfDot;
+          if (note.pageConfig?.bgStyle === 'lined') {
+            ctx.strokeStyle = infIsDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(59, 130, 246, 0.22)';
+            ctx.lineWidth = Math.max(1 / state.zoom, 0.6 / state.zoom);
+            ctx.beginPath();
             for (let gy = startY; gy < endY; gy += gridStep) {
-              ctx.rect(dx, gy - halfDot, dotSize, dotSize);
+              ctx.moveTo(gMinX, gy);
+              ctx.lineTo(gMaxX, gy);
             }
+            ctx.stroke();
+          } else {
+            const dotSize = Math.max(1.5, 1.5 / Math.min(1, state.zoom));
+            const halfDot = dotSize / 2;
+            ctx.fillStyle = customBg
+              ? (infIsDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(15, 23, 42, 0.16)')
+              : themeVars['--grid-dot'];
+            ctx.beginPath();
+            for (let gx = startX; gx < endX; gx += gridStep) {
+              const dx = gx - halfDot;
+              for (let gy = startY; gy < endY; gy += gridStep) {
+                ctx.rect(dx, gy - halfDot, dotSize, dotSize);
+              }
+            }
+            ctx.fill();
           }
-          ctx.fill();
 
           // Optional page border lines in Infinite Mode
           if (state.showInfinitePageBorders && !forExport) {
@@ -12724,8 +12849,37 @@
             ctx.fillRect(0, 0, logicalW, logicalH);
           }
 
-          // Per-page PDF background or repeated PDF/Image Template
+          // Lined notebook background (only when no PDF/image template covers the page)
           const bgSrc = page.bgDataUrl || note.pageConfig?.templateDataUrl;
+          if (!bgSrc && note.pageConfig?.bgStyle === 'lined') {
+            const hex = (note.pageConfig?.bg || '#161a23').replace('#', '');
+            const fullHex = hex.length === 3 ? hex.split('').map(c => c + c).join('') : hex;
+            const r = parseInt(fullHex.slice(0, 2), 16) || 0;
+            const g = parseInt(fullHex.slice(2, 4), 16) || 0;
+            const b = parseInt(fullHex.slice(4, 6), 16) || 0;
+            const isDark = (0.299 * r + 0.587 * g + 0.114 * b) < 140;
+            const lineStep = 32;
+            const topMargin = 64;
+            const bottomPad = 24;
+            ctx.save();
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(59, 130, 246, 0.22)';
+            ctx.beginPath();
+            for (let y = topMargin; y <= logicalH - bottomPad; y += lineStep) {
+              const py = y + 0.5;
+              ctx.moveTo(0, py);
+              ctx.lineTo(logicalW, py);
+            }
+            ctx.stroke();
+            ctx.strokeStyle = isDark ? 'rgba(239, 68, 68, 0.22)' : 'rgba(239, 68, 68, 0.30)';
+            ctx.beginPath();
+            ctx.moveTo(64.5, 0);
+            ctx.lineTo(64.5, logicalH);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Per-page PDF background or repeated PDF/Image Template
           if (bgSrc) {
             const bgImg = getCachedImage(bgSrc);
             if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
@@ -13315,6 +13469,28 @@
         cctx.drawImage(canvas, 0, 0);
       }
 
+      let liveStrokeRafId = null;
+      let pendingLiveStrokeJob = null;
+
+      function cancelLiveStrokeRender() {
+        if (liveStrokeRafId !== null) {
+          cancelAnimationFrame(liveStrokeRafId);
+          liveStrokeRafId = null;
+        }
+        pendingLiveStrokeJob = null;
+      }
+
+      function scheduleLiveStrokeRender(canvas, stroke, isInfinite, skipCache = true) {
+        pendingLiveStrokeJob = { canvas, stroke, isInfinite, skipCache };
+        if (liveStrokeRafId !== null) return;
+        liveStrokeRafId = requestAnimationFrame(() => {
+          liveStrokeRafId = null;
+          const job = pendingLiveStrokeJob;
+          pendingLiveStrokeJob = null;
+          if (job) renderLiveStrokeWithCache(job.canvas, job.stroke, job.isInfinite, job.skipCache);
+        });
+      }
+
       function renderLiveStrokeWithCache(canvas, stroke, isInfinite, skipCache = true) {
         const dpr = window.devicePixelRatio || 1;
         const ctx = canvas.getContext('2d');
@@ -13814,6 +13990,34 @@
       let spacePanLast = null;
       let zZoomAnchor = null;
       let navRafId = null;
+      const touchPointers = new Map(); // pointerId -> { x, y }
+      let touchPinch = null;
+      function isDrawingToolForStylusMode(tool) {
+        return tool === 'pen' || tool === 'highlighter' || tool === 'eraser' ||
+               tool === 'bucket' || tool === 'trim' ||
+               tool === 'dim-length' || tool === 'dim-radius' || tool === 'dim-angle';
+      }
+      function getTouchPair() {
+        const vals = Array.from(touchPointers.values());
+        return vals.length >= 2 ? [vals[0], vals[1]] : null;
+      }
+      function commitTouchPinch() {
+        if (!touchPinch) return;
+        if (touchPinch.pageZoomStart && typeof touchPinch.pendingZoom === 'number') {
+          const pz = touchPinch.pageZoomStart;
+          const docX = (pz.scrollLeft + pz.localX) / pz.origZoom;
+          const docY = (pz.scrollTop + pz.localY) / pz.origZoom;
+          el.pageScrollArea.style.transform = '';
+          el.pageScrollArea.style.transformOrigin = '';
+          setZoom(touchPinch.pendingZoom);
+          el.pageScrollArea.scrollLeft = Math.max(0, docX * state.zoom - pz.localX - (touchPinch.dx || 0));
+          el.pageScrollArea.scrollTop = Math.max(0, docY * state.zoom - pz.localY - (touchPinch.dy || 0));
+        } else {
+          el.pageScrollArea.style.transform = '';
+          el.pageScrollArea.style.transformOrigin = '';
+        }
+        touchPinch = null;
+      }
       function commitActiveZZoom() {
         if (activePointer && activePointer.mode === 'z-zoom') {
           if (activePointer.pageZoomStart && typeof activePointer.pendingZoom === 'number') {
@@ -13947,9 +14151,59 @@
           if (!page) return;
           const activeLayer = getActiveLayer(page);
 
-          // Palm rejection: if Stylus Only is on, ignore touch for drawing (allow mouse & pen)
+          // Stylus Only mode: touch can pan, pinch-zoom, select, and interact — only drawing is blocked
           if (state.penOnly && e.pointerType === 'touch') {
-            return;
+            e.preventDefault();
+            touchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            try { canvas.setPointerCapture(e.pointerId); } catch {}
+            if (touchPointers.size >= 2) {
+              const pair = getTouchPair();
+              if (pair) {
+                const [t1, t2] = pair;
+                const dist = Math.max(10, Math.hypot(t2.x - t1.x, t2.y - t1.y));
+                const midX = (t1.x + t2.x) / 2;
+                const midY = (t1.y + t2.y) / 2;
+                if (activePointer && activePointer.touchPan) activePointer = null;
+                if (isInfinite) ensureNavCache();
+                touchPinch = {
+                  startDist: dist,
+                  startMidX: midX,
+                  startMidY: midY,
+                  lastMidX: midX,
+                  lastMidY: midY,
+                  origZoom: state.zoom,
+                  pendingZoom: state.zoom,
+                  dx: 0,
+                  dy: 0,
+                  isInfinite,
+                  pageZoomStart: isInfinite ? null : {
+                    origZoom: state.zoom,
+                    localX: midX - el.pageScrollArea.getBoundingClientRect().left,
+                    localY: midY - el.pageScrollArea.getBoundingClientRect().top,
+                    scrollLeft: el.pageScrollArea.scrollLeft,
+                    scrollTop: el.pageScrollArea.scrollTop
+                  }
+                };
+              }
+              return;
+            }
+            if (isDrawingToolForStylusMode(state.tool)) {
+              if (isInfinite) ensureNavCache();
+              spacePanLast = { x: e.clientX, y: e.clientY };
+              activePointer = {
+                id: e.pointerId,
+                mode: 'pan',
+                touchPan: true,
+                startX: e.clientX,
+                startY: e.clientY,
+                origPanX: state.panX,
+                origPanY: state.panY,
+                origScrollLeft: el.pageScrollArea.scrollLeft,
+                origScrollTop: el.pageScrollArea.scrollTop
+              };
+              canvas.classList.add('cursor-panning');
+              return;
+            }
           }
 
           // Ctrl/Cmd + Click opens any hyperlinked URL in a text box (works with any active tool)
@@ -14928,8 +15182,53 @@
         });
 
         canvas.addEventListener('pointermove', (e) => {
-          // Only pan when stylus is pressed down with Space held
-          if (spaceHeld && activePointer && activePointer.id === e.pointerId && activePointer.mode === 'pan') {
+          // Two-finger pinch-to-zoom & pan when Stylus Only mode is active
+          if (e.pointerType === 'touch' && touchPointers.has(e.pointerId)) {
+            touchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (touchPinch && touchPointers.size >= 2) {
+              const pair = getTouchPair();
+              if (pair) {
+                e.preventDefault();
+                el.penCursor.style.display = 'none';
+                el.eraserCursor.style.display = 'none';
+                const [t1, t2] = pair;
+                const dist = Math.max(10, Math.hypot(t2.x - t1.x, t2.y - t1.y));
+                const midX = (t1.x + t2.x) / 2;
+                const midY = (t1.y + t2.y) / 2;
+                const nextZoom = Math.max(0.25, Math.min(4, touchPinch.origZoom * (dist / touchPinch.startDist)));
+                const stepDx = midX - touchPinch.lastMidX;
+                const stepDy = midY - touchPinch.lastMidY;
+                touchPinch.lastMidX = midX;
+                touchPinch.lastMidY = midY;
+                touchPinch.dx = midX - touchPinch.startMidX;
+                touchPinch.dy = midY - touchPinch.startMidY;
+                if (touchPinch.isInfinite) {
+                  ensureNavCache();
+                  const rect = el.infiniteContainer.getBoundingClientRect();
+                  const cx = midX - rect.left;
+                  const cy = midY - rect.top;
+                  const worldX = (cx - state.panX) / state.zoom;
+                  const worldY = (cy - state.panY) / state.zoom;
+                  state.zoom = nextZoom;
+                  state.panX = cx - worldX * state.zoom + stepDx;
+                  state.panY = cy - worldY * state.zoom + stepDy;
+                  updateZoomLabel();
+                  scheduleNavRender();
+                } else if (touchPinch.pageZoomStart) {
+                  const pz = touchPinch.pageZoomStart;
+                  touchPinch.pendingZoom = nextZoom;
+                  const ratio = nextZoom / pz.origZoom;
+                  el.pageScrollArea.style.transformOrigin = `${pz.scrollLeft + pz.localX}px ${pz.scrollTop + pz.localY}px`;
+                  el.pageScrollArea.style.transform = `translate(${touchPinch.dx}px, ${touchPinch.dy}px) scale(${ratio})`;
+                  el.zoomLabel.textContent = Math.round(nextZoom * 100) + '%';
+                }
+              }
+              return;
+            }
+          }
+
+          // Pan when Space held OR single-finger touch-pan in Stylus Only mode
+          if ((spaceHeld || (activePointer && activePointer.touchPan)) && activePointer && activePointer.id === e.pointerId && activePointer.mode === 'pan') {
             e.preventDefault();
             el.penCursor.style.display = 'none';
             el.eraserCursor.style.display = 'none';
@@ -15093,33 +15392,42 @@
             return;
           }
 
-          // Update custom pen, highlighter, or eraser cursor
+          // Update custom pen, highlighter, or eraser cursor (GPU translate3d + cached style)
           if ((state.tool === 'pen' || state.tool === 'highlighter') && !spaceHeld) {
             const isHL = state.tool === 'highlighter';
             const pen = isHL ? state.highlighter : (state.pens.find(p => p.id === state.activePenId) || state.pens[0]);
             if (pen) {
+              const pc = el.penCursor;
               const d = Math.max(3, pen.width * state.zoom);
-              el.penCursor.style.display = 'block';
-              el.penCursor.style.left = e.clientX + 'px';
-              el.penCursor.style.top = e.clientY + 'px';
-              el.penCursor.style.width = d + 'px';
-              el.penCursor.style.height = d + 'px';
-              el.penCursor.style.background = pen.color;
-              el.penCursor.style.opacity = isHL ? String(pen.opacity ?? 0.8) : '1';
-              el.penCursor.style.borderRadius = isHL ? '3px' : '50%';
+              const op = isHL ? String(pen.opacity ?? 0.8) : '1';
+              const br = isHL ? '3px' : '50%';
+              const sig = `${d}|${pen.color}|${op}|${br}`;
+              if (pc._sig !== sig) {
+                pc.style.width = d + 'px';
+                pc.style.height = d + 'px';
+                pc.style.background = pen.color;
+                pc.style.opacity = op;
+                pc.style.borderRadius = br;
+                pc._sig = sig;
+              }
+              if (pc.style.display !== 'block') pc.style.display = 'block';
+              pc.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`;
             }
-            el.eraserCursor.style.display = 'none';
+            if (el.eraserCursor.style.display !== 'none') el.eraserCursor.style.display = 'none';
           } else if (state.tool === 'eraser' && !spaceHeld) {
-            el.penCursor.style.display = 'none';
-            el.eraserCursor.style.display = 'block';
-            el.eraserCursor.style.left = e.clientX + 'px';
-            el.eraserCursor.style.top = e.clientY + 'px';
+            if (el.penCursor.style.display !== 'none') el.penCursor.style.display = 'none';
+            const ec = el.eraserCursor;
             const d = state.eraserRadius * 2;
-            el.eraserCursor.style.width = d + 'px';
-            el.eraserCursor.style.height = d + 'px';
+            if (ec._d !== d) {
+              ec.style.width = d + 'px';
+              ec.style.height = d + 'px';
+              ec._d = d;
+            }
+            if (ec.style.display !== 'block') ec.style.display = 'block';
+            ec.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`;
           } else {
-            el.penCursor.style.display = 'none';
-            el.eraserCursor.style.display = 'none';
+            if (el.penCursor.style.display !== 'none') el.penCursor.style.display = 'none';
+            if (el.eraserCursor.style.display !== 'none') el.eraserCursor.style.display = 'none';
           }
 
           if (!activePointer && state.tool === 'trim') {
@@ -15262,6 +15570,13 @@
               // Hover snap preview before first click on any dim tool
               snapGeoPoint(p, pg, zH);
               scheduleFastOverlay(pgIdx);
+              return;
+            }
+          }
+          if (e.pointerType === 'touch') {
+            touchPointers.delete(e.pointerId);
+            if (touchPinch && touchPointers.size < 2) {
+              commitTouchPinch();
               return;
             }
           }
@@ -15498,7 +15813,7 @@
               } else {
                 const d = Math.hypot(snapped.x - sm.x, snapped.y - sm.y);
                 if (d < 0.7 / zDraw) continue;
-                const alpha = Math.min(0.85, Math.max(0.26, d / (11 / zDraw)));
+                const alpha = Math.min(0.92, Math.max(0.58, d / (7 / zDraw)));
                 sm.x = sm.x + (snapped.x - sm.x) * alpha;
                 sm.y = sm.y + (snapped.y - sm.y) * alpha;
                 sm.p = sm.p * 0.65 + (snapped.p ?? 0.5) * 0.35;
@@ -15513,7 +15828,7 @@
             }
             if (added) {
               activePointer.stroke._bbox = null;
-              renderLiveStrokeWithCache(canvas, activePointer.stroke, isInfinite);
+              scheduleLiveStrokeRender(canvas, activePointer.stroke, isInfinite);
             }
             return;
           }
@@ -16708,6 +17023,7 @@
           }
 
           if (activePointer.mode === 'draw' && activePointer.stroke) {
+            if (typeof cancelLiveStrokeRender === 'function') cancelLiveStrokeRender();
             if (!state.geoInstruments.ruler.active) {
               smoothHandwritingStroke(activePointer.stroke.points);
             }
@@ -18431,6 +18747,8 @@
           setupPage: 0,        // 0 = page 1/2, 1 = page 2/2
           setupCursor: 0,
           setupSubKey: null,   // active item sub-picker in Setup
+          setupSubCursor: 0,   // highlighted option inside Setup sub-menu
+          setupDigitFmt: null, // 'Fix' | 'Sci' digit picker mode
           shift: false,
           alpha: false,
           sto: false,
@@ -18569,92 +18887,141 @@
           menuCaption.textContent = MODES[state.menuCursor].name;
         }
 
+        function applySetupOption(item, opt) {
+          if (!item) return;
+          if (item.key === 'reset') {
+            state.settings = { ...DEFAULT_SETTINGS };
+            if (opt === 'Reset All') state.modeIdx = 0;
+            saveSettings();
+            showToast(`Calculator: ${opt} complete`);
+            state.setupSubKey = null;
+            state.setupDigitFmt = null;
+            state.screen = 'MODE';
+            syncView();
+            return;
+          }
+          state.settings[item.key] = opt;
+          saveSettings();
+          if (item.key === 'numFormat' && (opt === 'Fix' || opt === 'Sci')) {
+            state.setupDigitFmt = opt;
+            state.setupSubCursor = Number.isFinite(Number(state.settings.numDigits)) ? Number(state.settings.numDigits) : 3;
+            renderSetup();
+            return;
+          }
+          state.setupSubKey = null;
+          state.setupDigitFmt = null;
+          state.screen = 'MODE';
+          syncView();
+        }
+
         function renderSetup() {
           const items = SETUP_PAGES[state.setupPage];
-          setupTitle.textContent = state.setupSubKey ? `SETUP · ${state.setupSubKey}` : 'SETUP (◄/► page)';
           setupPageEl.textContent = `${state.setupPage + 1}/2`;
           setupList.innerHTML = '';
+
+          const addFooter = (txt) => {
+            const f = document.createElement('div');
+            f.className = 'cw-setup-hint';
+            f.textContent = txt;
+            setupList.appendChild(f);
+          };
+
+          if (state.setupDigitFmt) {
+            setupTitle.textContent = `${state.setupDigitFmt} 0~9?`;
+            setupPageEl.textContent = '◄ Back';
+            const wrap = document.createElement('div');
+            wrap.className = 'cw-setup-subopts';
+            for (let d = 0; d <= 9; d++) {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              const isSel = state.setupSubCursor === d;
+              btn.className = 'cw-setup-opt' + (isSel ? ' active' : '');
+              btn.textContent = String(d);
+              btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                state.settings.numDigits = d;
+                saveSettings();
+                state.setupDigitFmt = null;
+                state.setupSubKey = null;
+                state.screen = 'MODE';
+                syncView();
+              });
+              wrap.appendChild(btn);
+            }
+            setupList.appendChild(wrap);
+            addFooter('0–9:Set  ◄►:Move  =:OK  AC:Back');
+            return;
+          }
 
           if (state.setupSubKey) {
             const item = items.find((it) => it.key === state.setupSubKey);
             if (!item) { state.setupSubKey = null; return renderSetup(); }
+            setupTitle.textContent = item.label;
+            setupPageEl.textContent = '◄ Back';
 
-            const back = document.createElement('div');
-            back.className = 'cw-setup-row';
-            back.innerHTML = `<span class="s-k">◄ Back</span><span class="s-v">${item.label}</span>`;
-            back.addEventListener('click', (e) => {
-              e.stopPropagation();
-              state.setupSubKey = null;
-              renderSetup();
-            });
-            setupList.appendChild(back);
+            if (item.range) {
+              const [minV, maxV] = item.range;
+              const cur = Math.max(minV, Math.min(maxV, Number(state.settings[item.key]) || 5));
+              const wrap = document.createElement('div');
+              wrap.className = 'cw-setup-contrast';
+              const barText = '█'.repeat(cur) + '░'.repeat(maxV - cur);
+              wrap.innerHTML = `<div class="cw-contrast-bar">◄ [${barText}] ►</div><div class="cw-contrast-val">Level ${cur} / ${maxV}</div>`;
+              const slider = document.createElement('input');
+              slider.type = 'range';
+              slider.min = minV;
+              slider.max = maxV;
+              slider.value = cur;
+              slider.addEventListener('input', (e) => {
+                e.stopPropagation();
+                state.settings[item.key] = Number(slider.value);
+                saveSettings();
+                renderStatusBar();
+                renderSetup();
+              });
+              slider.addEventListener('click', (e) => e.stopPropagation());
+              wrap.appendChild(slider);
+              setupList.appendChild(wrap);
+              addFooter('◄►/1–9:Adjust  =:OK  AC:Back');
+              return;
+            }
 
-            const wrap = document.createElement('div');
-            wrap.className = 'cw-setup-subopts';
-            item.options.forEach((opt) => {
-              const btn = document.createElement('button');
-              btn.type = 'button';
+            item.options.forEach((opt, idx) => {
+              const row = document.createElement('div');
               const isActive = item.key === 'qrVersion'
                 ? state.settings.qrVersion === opt
                 : state.settings[item.key] === opt;
-              btn.className = 'cw-setup-opt' + (isActive ? ' active' : '');
-              btn.textContent = item.key === 'qrVersion' ? `Ver ${opt}` : String(opt);
-              btn.addEventListener('click', (e) => {
+              row.className = 'cw-setup-row' + (idx === state.setupSubCursor ? ' selected' : '');
+              const kSpan = document.createElement('span');
+              kSpan.className = 's-k';
+              kSpan.textContent = `${idx + 1}: ${item.key === 'qrVersion' ? `Version ${opt}` : String(opt)}`;
+              const vSpan = document.createElement('span');
+              vSpan.className = 's-v';
+              vSpan.textContent = isActive ? '●' : '';
+              row.appendChild(kSpan);
+              row.appendChild(vSpan);
+              row.addEventListener('click', (e) => {
                 e.stopPropagation();
-                if (item.key === 'reset') {
-                  state.settings = { ...DEFAULT_SETTINGS };
-                  if (opt === 'Reset All') state.modeIdx = 0;
-                  saveSettings();
-                  showToast(`Calculator: ${opt} complete`);
-                  state.setupSubKey = null;
-                  state.screen = 'MODE';
-                  syncView();
-                  return;
-                }
-                state.settings[item.key] = opt;
-                saveSettings();
-                if (item.key === 'numFormat' && (opt === 'Fix' || opt === 'Sci')) {
-                  renderDigitPicker(opt);
-                  return;
-                }
-                state.setupSubKey = null;
-                syncView();
+                state.setupSubCursor = idx;
+                applySetupOption(item, opt);
               });
-              wrap.appendChild(btn);
+              setupList.appendChild(row);
             });
-            setupList.appendChild(wrap);
+            addFooter(`1–${item.options.length}:Pick  ▲▼:Move  =:Set  ◄/AC:Back`);
             return;
           }
 
+          setupTitle.textContent = 'SETUP';
           items.forEach((item, idx) => {
             const row = document.createElement('div');
             row.className = 'cw-setup-row' + (idx === state.setupCursor ? ' selected' : '');
             const kSpan = document.createElement('span');
             kSpan.className = 's-k';
             kSpan.textContent = item.label;
+            const vSpan = document.createElement('span');
+            vSpan.className = 's-v';
+            vSpan.textContent = item.value();
             row.appendChild(kSpan);
-
-            if (item.range) {
-              const slider = document.createElement('input');
-              slider.type = 'range';
-              slider.min = item.range[0];
-              slider.max = item.range[1];
-              slider.value = state.settings[item.key];
-              slider.addEventListener('input', (e) => {
-                e.stopPropagation();
-                state.settings[item.key] = Number(slider.value);
-                saveSettings();
-                renderStatusBar();
-              });
-              slider.addEventListener('click', (e) => e.stopPropagation());
-              row.appendChild(slider);
-            } else {
-              const vSpan = document.createElement('span');
-              vSpan.className = 's-v';
-              vSpan.textContent = item.value();
-              row.appendChild(vSpan);
-            }
-
+            row.appendChild(vSpan);
             row.addEventListener('click', (e) => {
               e.stopPropagation();
               state.setupCursor = idx;
@@ -18662,28 +19029,7 @@
             });
             setupList.appendChild(row);
           });
-        }
-
-        function renderDigitPicker(fmt) {
-          setupTitle.textContent = `${fmt} Digits (0–9)`;
-          setupList.innerHTML = '';
-          const wrap = document.createElement('div');
-          wrap.className = 'cw-setup-subopts';
-          for (let d = 0; d <= 9; d++) {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'cw-setup-opt' + (state.settings.numDigits === d ? ' active' : '');
-            btn.textContent = String(d);
-            btn.addEventListener('click', (e) => {
-              e.stopPropagation();
-              state.settings.numDigits = d;
-              saveSettings();
-              state.setupSubKey = null;
-              syncView();
-            });
-            wrap.appendChild(btn);
-          }
-          setupList.appendChild(wrap);
+          addFooter('1–6:Select  ▲▼:Move  ◄►:Page  AC:Exit');
         }
 
         function activateSetupItem(item) {
@@ -18691,14 +19037,18 @@
           if (item.toggle) {
             state.settings[item.key] = !state.settings[item.key];
             saveSettings();
-            syncView();
+            renderSetup();
+            renderStatusBar();
           } else if (item.range) {
-            const next = state.settings[item.key] >= item.range[1] ? item.range[0] : state.settings[item.key] + 1;
-            state.settings[item.key] = next;
-            saveSettings();
-            syncView();
+            state.setupSubKey = item.key;
+            state.setupDigitFmt = null;
+            renderSetup();
           } else if (item.options) {
             state.setupSubKey = item.key;
+            state.setupDigitFmt = null;
+            const curVal = item.key === 'qrVersion' ? state.settings.qrVersion : state.settings[item.key];
+            const foundIdx = item.options.indexOf(curVal);
+            state.setupSubCursor = foundIdx >= 0 ? foundIdx : 0;
             renderSetup();
           }
         }
@@ -18771,7 +19121,9 @@
             if (wasShift) {
               state.screen = state.screen === 'SETUP' ? 'MODE' : 'SETUP';
               state.setupSubKey = null;
+              state.setupDigitFmt = null;
               state.setupCursor = 0;
+              state.setupSubCursor = 0;
             } else {
               state.screen = state.screen === 'MENU' ? 'MODE' : 'MENU';
               state.menuCursor = state.modeIdx;
@@ -18782,6 +19134,7 @@
 
           if (key === 'ON') {
             state.shift = false; state.alpha = false; state.sto = false;
+            state.setupSubKey = null; state.setupDigitFmt = null;
             state.screen = 'MODE';
             state.lastKeyLabel = 'ON';
             if (activeLcdInput) { try { activeLcdInput.blur(); } catch {} activeLcdInput = null; }
@@ -18812,30 +19165,78 @@
             return;
           }
 
-          // SETUP navigation
+          // SETUP navigation (100% keypad operable)
           if (state.screen === 'SETUP') {
             const items = SETUP_PAGES[state.setupPage];
             if (key === 'AC') {
-              if (state.setupSubKey) { state.setupSubKey = null; renderSetup(); }
+              if (state.setupDigitFmt) { state.setupDigitFmt = null; state.setupSubCursor = 0; renderSetup(); }
+              else if (state.setupSubKey) { state.setupSubKey = null; renderSetup(); }
               else { state.screen = 'MODE'; syncView(); }
               return;
             }
-            if (!state.setupSubKey) {
-              if (key === 'UP')    { state.setupCursor = (state.setupCursor + items.length - 1) % items.length; renderSetup(); return; }
-              if (key === 'DOWN')  { state.setupCursor = (state.setupCursor + 1) % items.length; renderSetup(); return; }
-              if (key === 'LEFT' || key === 'RIGHT') {
-                state.setupPage = state.setupPage === 0 ? 1 : 0;
-                state.setupCursor = 0;
-                renderSetup();
+            if (state.setupDigitFmt) {
+              if (/^[0-9]$/.test(key)) {
+                state.settings.numDigits = Number(key);
+                saveSettings();
+                state.setupDigitFmt = null;
+                state.setupSubKey = null;
+                state.screen = 'MODE';
+                syncView();
                 return;
               }
-              if (key === '=') { activateSetupItem(items[state.setupCursor]); return; }
-              if (/^[1-6]$/.test(key)) {
+              if (key === 'LEFT' || key === 'UP')   { state.setupSubCursor = (state.setupSubCursor + 9) % 10; renderSetup(); return; }
+              if (key === 'RIGHT' || key === 'DOWN') { state.setupSubCursor = (state.setupSubCursor + 1) % 10; renderSetup(); return; }
+              if (key === '=') {
+                state.settings.numDigits = state.setupSubCursor;
+                saveSettings();
+                state.setupDigitFmt = null;
+                state.setupSubKey = null;
+                state.screen = 'MODE';
+                syncView();
+                return;
+              }
+              return;
+            }
+            if (state.setupSubKey) {
+              const item = items.find((it) => it.key === state.setupSubKey);
+              if (!item) { state.setupSubKey = null; renderSetup(); return; }
+              if (item.range) {
+                const [minV, maxV] = item.range;
+                if (key === 'LEFT' || key === 'DOWN')  { state.settings[item.key] = Math.max(minV, (Number(state.settings[item.key]) || 5) - 1); saveSettings(); renderStatusBar(); renderSetup(); return; }
+                if (key === 'RIGHT' || key === 'UP')   { state.settings[item.key] = Math.min(maxV, (Number(state.settings[item.key]) || 5) + 1); saveSettings(); renderStatusBar(); renderSetup(); return; }
+                if (/^[1-9]$/.test(key)) { state.settings[item.key] = Math.min(maxV, Math.max(minV, Number(key))); saveSettings(); renderStatusBar(); renderSetup(); return; }
+                if (key === '=') { state.setupSubKey = null; renderSetup(); return; }
+                return;
+              }
+              const len = item.options.length;
+              if (key === 'LEFT')  { state.setupSubKey = null; renderSetup(); return; }
+              if (key === 'UP')    { state.setupSubCursor = (state.setupSubCursor + len - 1) % len; renderSetup(); return; }
+              if (key === 'DOWN')  { state.setupSubCursor = (state.setupSubCursor + 1) % len; renderSetup(); return; }
+              if (key === '=' || key === 'RIGHT') { applySetupOption(item, item.options[state.setupSubCursor]); return; }
+              if (/^[1-9]$/.test(key)) {
                 const idx = Number(key) - 1;
-                state.setupCursor = idx;
-                activateSetupItem(items[idx]);
+                if (idx < len) {
+                  state.setupSubCursor = idx;
+                  applySetupOption(item, item.options[idx]);
+                }
                 return;
               }
+              return;
+            }
+            if (key === 'UP')    { state.setupCursor = (state.setupCursor + items.length - 1) % items.length; renderSetup(); return; }
+            if (key === 'DOWN')  { state.setupCursor = (state.setupCursor + 1) % items.length; renderSetup(); return; }
+            if (key === 'LEFT' || key === 'RIGHT') {
+              state.setupPage = state.setupPage === 0 ? 1 : 0;
+              state.setupCursor = 0;
+              renderSetup();
+              return;
+            }
+            if (key === '=') { activateSetupItem(items[state.setupCursor]); return; }
+            if (/^[1-6]$/.test(key)) {
+              const idx = Number(key) - 1;
+              state.setupCursor = idx;
+              activateSetupItem(items[idx]);
+              return;
             }
             syncView();
             return;
