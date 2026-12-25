@@ -2901,15 +2901,16 @@
     .cw-tbm-mat {
       position: relative;
       display: inline-grid;
-      gap: 4px 14px;
-      padding: 5px 12px;
+      gap: 5px 14px;
+      padding: 6px 12px;
       border-left: 1.8px solid #141911;
       border-right: 1.8px solid #141911;
-      font-family: 'Cambria Math', 'STIX Two Math', 'Times New Roman', Georgia, serif;
+      font-family: 'STIX Two Math', 'Cambria Math', 'Times New Roman', Georgia, serif;
       font-variant-numeric: tabular-nums;
-      font-weight: 700;
+      font-size: clamp(9.5px, 1.05vw, 13px);
+      font-weight: 500;
       text-align: right;
-      line-height: 1.25;
+      line-height: 1.3;
       white-space: nowrap;
     }
     .cw-tbm-mat::before,
@@ -3501,6 +3502,43 @@
     }
     .cw-contrast-bar { font-size: 11px; font-weight: 700; letter-spacing: 0.5px; }
     .cw-contrast-val { font-size: 9px; font-weight: 700; opacity: 0.85; }
+
+    /* Answer-Only Handheld Screen (Matrix, Vector) */
+    .cw-lp-ans-screen {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: auto;
+      padding: 6px 4px;
+      min-height: 0;
+    }
+    .cw-lp-scalar {
+      font-family: 'STIX Two Math', 'Cambria Math', 'Times New Roman', Georgia, serif;
+      font-size: clamp(16px, 2vw, 24px);
+      font-weight: 500;
+      text-align: right;
+      width: 100%;
+      padding: 4px 6px;
+    }
+
+    /* Hide ALL scrollbars inside the calculator LCD (authentic handheld look) */
+    .cw-lcd,
+    .cw-lcd *,
+    .cw-setup-list,
+    .cw-drawer-list,
+    .cw-lp-scroll,
+    .cw-lp-out,
+    .cw-lp-ans-screen {
+      scrollbar-width: none !important;
+      -ms-overflow-style: none !important;
+    }
+    .cw-lcd::-webkit-scrollbar,
+    .cw-lcd *::-webkit-scrollbar {
+      display: none !important;
+      width: 0 !important;
+      height: 0 !important;
+    }
   </style>
 </head>
 <body>
@@ -19108,7 +19146,21 @@
           setTimeout(() => btn.classList.remove('pressed'), 110);
         }
 
+        function autoScrollLcdActive() {
+          requestAnimationFrame(() => {
+            const activeEls = lcd.querySelectorAll('.cw-setup-row.selected, .cw-drawer-row.active, .cw-drawer-item.selected, .cw-drawer-item.active, .cw-setup-opt.active');
+            activeEls.forEach((el) => {
+              if (el.offsetParent !== null) {
+                try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch {}
+              }
+            });
+          });
+        }
+
         function handleKey(key) {
+          if (key === 'UP' || key === 'DOWN' || key === 'LEFT' || key === 'RIGHT') {
+            setTimeout(autoScrollLcdActive, 0);
+          }
           const wasShift = state.shift;
           const wasAlpha = state.alpha;
 
@@ -22385,12 +22437,25 @@
         };
 
         // Shared textbook HTML renderers (offline LaTeX-style brackets)
+        function fmtMatCell(v) {
+          if (!Number.isFinite(v)) return 'Math ERR';
+          if (Math.abs(v) < 1e-10) return '0';
+          const roundedInt = Math.round(v);
+          if (Math.abs(v - roundedInt) < 1e-9 && Math.abs(roundedInt) < 1e9) {
+            return String(roundedInt).replace(/-/g, '−');
+          }
+          if (Math.abs(v) >= 1e6 || Math.abs(v) < 1e-4) {
+            return v.toExponential(2).replace('e+', '×10^').replace('e-', '×10^−').replace(/-/g, '−');
+          }
+          const fixed = Number(v.toFixed(4));
+          return String(fixed).replace(/-/g, '−');
+        }
         function fmtMatHtml(M, label = '') {
           const cols = M[0]?.length || 1;
-          const cells = M.map((r) => r.map((v) => `<span>${fmt(v)}</span>`).join('')).join('');
+          const cells = M.map((r) => r.map((v) => `<span>${fmtMatCell(v)}</span>`).join('')).join('');
           const lblHtml = label ? `<span class="cw-tbm-lbl">${escHtml(label)}</span>` : '';
           const caps = '<i class="cw-tbm-mat-inner-cap top"></i><i class="cw-tbm-mat-inner-cap bot"></i>';
-          return `<div class="cw-tbm-wrap">${lblHtml}<div class="cw-tbm-mat" style="grid-template-columns:repeat(${cols},minmax(1.4em,auto));">${caps}${cells}</div></div>`;
+          return `<div class="cw-tbm-wrap">${lblHtml}<div class="cw-tbm-mat" style="grid-template-columns:repeat(${cols},minmax(2.1em,auto));">${caps}${cells}</div></div>`;
         }
         function fmtVecHtml(v, label = '') {
           return fmtMatHtml([v], label);
@@ -22696,6 +22761,14 @@
               e.stopPropagation();
               execMatOptn(MAT_OPTN[Number(el.dataset.hhMenu)]);
             }));
+          } else if (matStore.view === 'ans') {
+            panel.innerHTML = `
+              <div class="cw-lp-bar" style="justify-content:space-between;">
+                <span style="font-weight:900;">${matStore.hasErr ? 'ERROR' : 'MatAns'}</span>
+                <span style="opacity:0.75;font-size:0.85em;">AC / ◄►: Edit</span>
+              </div>
+              <div class="cw-lp-ans-screen" style="${matStore.hasErr ? 'color:#7f1d1d;' : ''}">${matStore.outHtml}</div>
+            `;
           } else { // 'calc'
             panel.innerHTML = `
               <div class="cw-lp-bar" style="justify-content:space-between;">
@@ -22703,7 +22776,7 @@
                 <span style="opacity:0.75;font-size:0.85em;">OPTN: mats/ops · = eval</span>
               </div>
               ${renderExprLine(matStore.expr, matStore.exprCur)}
-              <div class="cw-lp-out" style="${matStore.hasErr ? 'color:#7f1d1d;' : ''}">${matStore.outHtml || '<span style="opacity:0.65;">Press OPTN to insert MatA–D, Det, Trn…</span>'}</div>
+              <div class="cw-lp-out" style="opacity:0.65;">Press OPTN to insert MatA–D, Det, Trn…</div>
             `;
           }
         }
@@ -22725,7 +22798,7 @@
         core.handlers.MAT = (key, mod) => {
           if (key === 'OPTN') {
             if (matStore.view === 'optn') matStore.view = matStore.prevView;
-            else { if (matStore.view === 'edit') commitMatCell(); matStore.prevView = matStore.view; matStore.view = 'optn'; matStore.optnCursor = 0; }
+            else { if (matStore.view === 'edit') commitMatCell(); matStore.prevView = matStore.view === 'ans' ? 'calc' : matStore.view; matStore.view = 'optn'; matStore.optnCursor = 0; }
             renderMat(); return true;
           }
           if (matStore.view === 'optn') {
@@ -22787,6 +22860,24 @@
             }
             return true;
           }
+          // 'ans' (answer-only screen like handheld calculator)
+          if (matStore.view === 'ans') {
+            if (key === 'AC' || key === 'LEFT' || key === 'RIGHT' || key === 'UP' || key === 'DOWN' || key === 'DEL') {
+              matStore.view = 'calc';
+              if (key === 'AC') { matStore.hasErr = false; }
+              renderMat(); return true;
+            }
+            if (key === '=') { renderMat(); return true; }
+            const chAns = keyToEditChar(key, mod);
+            if (chAns) {
+              matStore.view = 'calc';
+              matStore.expr = chAns;
+              matStore.exprCur = chAns.length;
+              matStore.hasErr = false;
+              renderMat(); return true;
+            }
+            return true;
+          }
           // 'calc'
           if (key === 'LEFT') { matStore.exprCur = matStore.exprCur > 0 ? matStore.exprCur - 1 : matStore.expr.length; renderMat(); return true; }
           if (key === 'RIGHT') { matStore.exprCur = matStore.exprCur < matStore.expr.length ? matStore.exprCur + 1 : 0; renderMat(); return true; }
@@ -22802,11 +22893,13 @@
             try {
               const res = evalMatExpr(matStore.expr);
               matStore.hasErr = false;
-              if (Array.isArray(res)) { matStore.ans = cloneMat(res); matStore.outHtml = fmtMatHtml(res, 'MatAns ='); }
-              else matStore.outHtml = `<span class="cw-tbm-lbl">=</span> ${fmt(res)}`;
+              if (Array.isArray(res)) { matStore.ans = cloneMat(res); matStore.outHtml = fmtMatHtml(res, ''); }
+              else matStore.outHtml = `<div class="cw-lp-scalar">${fmt(res)}</div>`;
+              matStore.view = 'ans';
             } catch (err) {
               matStore.hasErr = true;
               matStore.outHtml = escHtml(err?.message || 'Syntax ERROR');
+              matStore.view = 'ans';
             }
             renderMat(); return true;
           }
@@ -23025,6 +23118,14 @@
               e.stopPropagation();
               execVctOptn(VCT_OPTN[Number(el.dataset.hhMenu)]);
             }));
+          } else if (vctStore.view === 'ans') {
+            panel.innerHTML = `
+              <div class="cw-lp-bar" style="justify-content:space-between;">
+                <span style="font-weight:900;">${vctStore.hasErr ? 'ERROR' : 'VctAns'}</span>
+                <span style="opacity:0.75;font-size:0.85em;">AC / ◄►: Edit</span>
+              </div>
+              <div class="cw-lp-ans-screen" style="${vctStore.hasErr ? 'color:#7f1d1d;' : ''}">${vctStore.outHtml}</div>
+            `;
           } else {
             panel.innerHTML = `
               <div class="cw-lp-bar" style="justify-content:space-between;">
@@ -23032,14 +23133,14 @@
                 <span style="opacity:0.75;font-size:0.85em;">OPTN: VctA–D, Dot, ∠ · × cross</span>
               </div>
               ${renderExprLine(vctStore.expr, vctStore.exprCur)}
-              <div class="cw-lp-out" style="${vctStore.hasErr ? 'color:#7f1d1d;' : ''}">${vctStore.outHtml || '<span style="opacity:0.65;">Press OPTN to insert VctA–D, Dot(, Angle(, UnitV(…</span>'}</div>
+              <div class="cw-lp-out" style="opacity:0.65;">Press OPTN to insert VctA–D, Dot(, Angle(, UnitV(…</div>
             `;
           }
         }
         core.handlers.VCT = (key, mod) => {
           if (key === 'OPTN') {
             if (vctStore.view === 'optn') vctStore.view = vctStore.prevView;
-            else { if (vctStore.view === 'edit') commitVctCell(); vctStore.prevView = vctStore.view; vctStore.view = 'optn'; vctStore.optnCursor = 0; }
+            else { if (vctStore.view === 'edit') commitVctCell(); vctStore.prevView = vctStore.view === 'ans' ? 'calc' : vctStore.view; vctStore.view = 'optn'; vctStore.optnCursor = 0; }
             renderVct(); return true;
           }
           if (vctStore.view === 'optn') {
@@ -23086,6 +23187,23 @@
             }
             return true;
           }
+          if (vctStore.view === 'ans') {
+            if (key === 'AC' || key === 'LEFT' || key === 'RIGHT' || key === 'UP' || key === 'DOWN' || key === 'DEL') {
+              vctStore.view = 'calc';
+              if (key === 'AC') { vctStore.hasErr = false; }
+              renderVct(); return true;
+            }
+            if (key === '=') { renderVct(); return true; }
+            const chAns = keyToEditChar(key, mod);
+            if (chAns) {
+              vctStore.view = 'calc';
+              vctStore.expr = chAns;
+              vctStore.exprCur = chAns.length;
+              vctStore.hasErr = false;
+              renderVct(); return true;
+            }
+            return true;
+          }
           if (key === 'LEFT') { vctStore.exprCur = vctStore.exprCur > 0 ? vctStore.exprCur - 1 : vctStore.expr.length; renderVct(); return true; }
           if (key === 'RIGHT') { vctStore.exprCur = vctStore.exprCur < vctStore.expr.length ? vctStore.exprCur + 1 : 0; renderVct(); return true; }
           if (key === 'DEL') {
@@ -23100,11 +23218,13 @@
             try {
               const res = evalVctExpr(vctStore.expr);
               vctStore.hasErr = false;
-              if (Array.isArray(res)) { vctStore.ans = [...res]; vctStore.outHtml = fmtVecHtml(res, 'VctAns ='); }
-              else vctStore.outHtml = `<span class="cw-tbm-lbl">=</span> ${fmt(res)}`;
+              if (Array.isArray(res)) { vctStore.ans = [...res]; vctStore.outHtml = fmtVecHtml(res, ''); }
+              else vctStore.outHtml = `<div class="cw-lp-scalar">${fmt(res)}</div>`;
+              vctStore.view = 'ans';
             } catch (err) {
               vctStore.hasErr = true;
               vctStore.outHtml = escHtml(err?.message || 'Syntax ERROR');
+              vctStore.view = 'ans';
             }
             renderVct(); return true;
           }
