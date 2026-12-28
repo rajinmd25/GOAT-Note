@@ -5997,6 +5997,7 @@
       }
 
       window.addEventListener('beforeunload', (e) => {
+        if (typeof captureActiveReadingPosition === 'function') captureActiveReadingPosition();
         if (pendingSaveNote) flushPendingSave();
         if (isMobileOrTablet() && !state.fsRootHandle && Array.isArray(state.notes) && state.notes.length > 0) {
           e.preventDefault();
@@ -6004,7 +6005,10 @@
         }
       });
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'hidden' && pendingSaveNote) flushPendingSave();
+        if (document.visibilityState === 'hidden') {
+          if (typeof captureActiveReadingPosition === 'function') captureActiveReadingPosition();
+          if (pendingSaveNote) flushPendingSave();
+        }
       });
 
       // =====================================================================
@@ -11155,14 +11159,12 @@
         }
       }
 
-      function saveReadingPosition(noteId, scrollTop, pageIndex) {
-        if (!noteId) return;
+      function saveReadingPosition(noteId, data) {
+        if (!noteId || !data || typeof data !== 'object') return;
         try {
           const map = loadReadingPositions();
-          map[String(noteId)] = {
-            scrollTop: Math.max(0, Math.round(Number(scrollTop) || 0)),
-            pageIndex: Math.max(0, Math.floor(Number(pageIndex) || 0))
-          };
+          const prev = (map[String(noteId)] && typeof map[String(noteId)] === 'object') ? map[String(noteId)] : {};
+          map[String(noteId)] = { ...prev, ...data };
           localStorage.setItem(READING_POS_KEY, JSON.stringify(map));
         } catch {}
       }
@@ -11172,10 +11174,7 @@
         const map = loadReadingPositions();
         const entry = map[String(noteId)];
         if (!entry || typeof entry !== 'object') return null;
-        return {
-          scrollTop: Math.max(0, Number(entry.scrollTop) || 0),
-          pageIndex: Math.max(0, Math.floor(Number(entry.pageIndex) || 0))
-        };
+        return entry;
       }
 
       function getCurrentVisiblePageIndex() {
@@ -11195,14 +11194,46 @@
         return bestIdx;
       }
 
+      let saveViewportTimer = null;
+      function scheduleActiveViewportSave() {
+        clearTimeout(saveViewportTimer);
+        saveViewportTimer = setTimeout(() => {
+          captureActiveReadingPosition();
+        }, 160);
+      }
+
       function captureActiveReadingPosition() {
         const prev = getActiveNote();
-        if (!prev || prev.mode !== 'page' || !el.pageScrollArea) return;
+        if (!prev) return;
+        if (prev.mode === 'infinite') {
+          const vs = {
+            mode: 'infinite',
+            zoom: Number.isFinite(state.zoom) ? Math.max(0.25, Math.min(4, state.zoom)) : 1,
+            panX: Number.isFinite(state.panX) ? state.panX : 0,
+            panY: Number.isFinite(state.panY) ? state.panY : 0,
+            showInfinitePageBorders: !!state.showInfinitePageBorders,
+            bg: prev.pageConfig?.bg || null,
+            bgStyle: prev.pageConfig?.bgStyle || 'clear'
+          };
+          prev.viewState = vs;
+          saveReadingPosition(prev.id, vs);
+          return;
+        }
+        if (prev.mode !== 'page' || !el.pageScrollArea) return;
         if (el.pageScrollArea.style.display === 'none') return;
         if (isRestoringScroll) return;
         const idx = getCurrentVisiblePageIndex();
         state.activePageIndex = idx;
-        saveReadingPosition(prev.id, el.pageScrollArea.scrollTop, idx);
+        const vs = {
+          mode: 'page',
+          scrollTop: Math.max(0, Math.round(Number(el.pageScrollArea.scrollTop) || 0)),
+          pageIndex: Math.max(0, Math.floor(Number(idx) || 0)),
+          zoom: Number.isFinite(state.zoom) ? Math.max(0.25, Math.min(4, state.zoom)) : 1,
+          bg: prev.pageConfig?.bg || null,
+          bgStyle: prev.pageConfig?.bgStyle || 'clear'
+        };
+        prev.viewState = vs;
+        saveReadingPosition(prev.id, vs);
       }
 
       if (el.pageScrollArea) {
@@ -11217,7 +11248,7 @@
             if (!cur || cur.mode !== 'page') return;
             const idx = getCurrentVisiblePageIndex();
             state.activePageIndex = idx;
-            saveReadingPosition(cur.id, el.pageScrollArea.scrollTop, idx);
+            captureActiveReadingPosition();
             syncPdfPageNav(cur, idx);
           }, 120);
         }, { passive: true });
@@ -11264,7 +11295,14 @@
         } else {
           el.pageScrollArea.scrollTo({ top: targetTop, behavior: 'smooth' });
         }
-        saveReadingPosition(active.id, targetTop, targetIdx);
+        saveReadingPosition(active.id, {
+          mode: 'page',
+          scrollTop: Math.max(0, Math.round(Number(targetTop) || 0)),
+          pageIndex: Math.max(0, Math.floor(Number(targetIdx) || 0)),
+          zoom: Number.isFinite(state.zoom) ? Math.max(0.25, Math.min(4, state.zoom)) : 1,
+          bg: active.pageConfig?.bg || null,
+          bgStyle: active.pageConfig?.bgStyle || 'clear'
+        });
         if (pageJumpInputEl) pageJumpInputEl.value = String(targetNum);
         syncPdfPageNav(active, targetIdx);
         setTimeout(() => { isRestoringScroll = false; }, instant ? 40 : 350);
@@ -11358,19 +11396,40 @@
           captureActiveReadingPosition();
         }
 
-        const savedPos = note.mode === 'page' ? getReadingPosition(note.id) : null;
+        const storedPos = getReadingPosition(note.id);
+        const noteVs = (note.viewState && typeof note.viewState === 'object') ? note.viewState : null;
+        const savedPos = storedPos || noteVs || null;
         const maxPage = Math.max(0, (note.pages?.length || 1) - 1);
-        const targetPageIdx = savedPos ? Math.min(maxPage, savedPos.pageIndex) : 0;
-        const targetScrollTop = savedPos ? savedPos.scrollTop : 0;
+        const targetPageIdx = (note.mode === 'page' && savedPos && Number.isFinite(Number(savedPos.pageIndex)))
+          ? Math.min(maxPage, Math.max(0, Math.floor(Number(savedPos.pageIndex))))
+          : 0;
+        const targetScrollTop = (note.mode === 'page' && savedPos && Number.isFinite(Number(savedPos.scrollTop)))
+          ? Math.max(0, Number(savedPos.scrollTop))
+          : 0;
+
+        if (savedPos && note.pageConfig) {
+          if (!note.pageConfig.bg && savedPos.bg) note.pageConfig.bg = savedPos.bg;
+          if (!note.pageConfig.bgStyle && savedPos.bgStyle) note.pageConfig.bgStyle = savedPos.bgStyle;
+        }
 
         state.activeNoteId = note.id;
         state.undoStack = [];
         state.redoStack = [];
         state.selectedImageId = null;
         state.activePageIndex = targetPageIdx;
-        state.zoom = 1;
-        state.panX = 0;
-        state.panY = 0;
+        state.zoom = (savedPos && Number.isFinite(Number(savedPos.zoom)))
+          ? Math.max(0.25, Math.min(4, Number(savedPos.zoom)))
+          : 1;
+        if (note.mode === 'infinite' && savedPos) {
+          state.panX = Number.isFinite(Number(savedPos.panX)) ? Number(savedPos.panX) : 0;
+          state.panY = Number.isFinite(Number(savedPos.panY)) ? Number(savedPos.panY) : 0;
+          if (typeof savedPos.showInfinitePageBorders === 'boolean') {
+            state.showInfinitePageBorders = savedPos.showInfinitePageBorders;
+          }
+        } else {
+          state.panX = 0;
+          state.panY = 0;
+        }
         updateUndoRedoUI();
         updateZoomLabel();
 
@@ -11806,10 +11865,11 @@
           if (note) {
             note.title = title;
             note.mode = mode;
-            note.pageConfig = pageConfig;
+            note.pageConfig = { ...(note.pageConfig || {}), ...pageConfig };
             if (!note.pages || note.pages.length === 0) {
               note.pages = [{ id: uid('page'), strokes: [], images: [] }];
             }
+            if (typeof captureActiveReadingPosition === 'function') captureActiveReadingPosition();
             if (state.fsRootHandle && state.activeFileHandle) {
               await writeNoteToFileHandle(state.activeFileHandle, note);
             } else {
@@ -14271,6 +14331,7 @@
       }
 
       function scheduleNavRender() {
+        if (typeof scheduleActiveViewportSave === 'function') scheduleActiveViewportSave();
         if (navRafId !== null) return;
         navRafId = requestAnimationFrame(() => {
           navRafId = null;
