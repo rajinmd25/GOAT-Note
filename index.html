@@ -18024,6 +18024,37 @@
         return Array.from(cellMap.values()).sort((a, b) => (a.row - b.row) || (a.col - b.col));
       }
 
+      function getNoteExportBgColor(note) {
+        const themeBg = (THEMES[state.theme] || THEMES.midnight).vars['--canvas-bg'];
+        return note?.pageConfig?.bg || themeBg;
+      }
+
+      function drawInfiniteBgForExport(ctx, note, originX, originY, worldW, worldH) {
+        const bg = getNoteExportBgColor(note);
+        ctx.save();
+        ctx.fillStyle = bg;
+        ctx.fillRect(originX, originY, worldW, worldH);
+        if (note?.pageConfig?.bgStyle === 'lined') {
+          const hex = String(bg || '#161a23').replace('#', '');
+          const fullHex = hex.length === 3 ? hex.split('').map(c => c + c).join('') : hex;
+          const isDark = fullHex.length === 6
+            ? (0.299 * parseInt(fullHex.slice(0, 2), 16) + 0.587 * parseInt(fullHex.slice(2, 4), 16) + 0.114 * parseInt(fullHex.slice(4, 6), 16)) < 140
+            : true;
+          const gridStep = 36;
+          const startY = Math.floor(originY / gridStep) * gridStep;
+          const endY = originY + worldH + gridStep;
+          ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(59, 130, 246, 0.22)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          for (let gy = startY; gy < endY; gy += gridStep) {
+            ctx.moveTo(originX, gy);
+            ctx.lineTo(originX + worldW, gy);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       function drawInfiniteSceneForExport(ctx, page) {
         ensurePageLayers(page);
         for (const layer of page.layers) {
@@ -18130,7 +18161,6 @@
           const ptW = gridSpec.pdfW;
           const ptH = gridSpec.pdfH;
           const cells = getInfiniteOccupiedGridCells(page);
-          const bg = (THEMES[state.theme] || THEMES.midnight).vars['--canvas-bg'];
           const pxW = Math.round(infW * renderScale);
           const pxH = Math.round(infH * renderScale);
 
@@ -18141,14 +18171,13 @@
             off.width = pxW;
             off.height = pxH;
             const ctx = off.getContext('2d');
-            ctx.fillStyle = bg;
-            ctx.fillRect(0, 0, pxW, pxH);
             ctx.scale(renderScale, renderScale);
             ctx.translate(-originX, -originY);
             ctx.save();
             ctx.beginPath();
             ctx.rect(originX, originY, infW, infH);
             ctx.clip();
+            drawInfiniteBgForExport(ctx, note, originX, originY, infW, infH);
             drawInfiniteSceneForExport(ctx, page);
             ctx.restore();
             const jpgUrl = off.toDataURL('image/jpeg', 0.92);
@@ -18183,10 +18212,9 @@
           off.width = pxW;
           off.height = pxH;
           const ctx = off.getContext('2d');
-          ctx.fillStyle = (THEMES[state.theme] || THEMES.midnight).vars['--canvas-bg'];
-          ctx.fillRect(0, 0, pxW, pxH);
           ctx.scale(scale, scale);
           ctx.translate(-minX, -minY);
+          drawInfiniteBgForExport(ctx, note, minX, minY, worldW, worldH);
           drawInfiniteSceneForExport(ctx, page);
 
           const jpgUrl = off.toDataURL('image/jpeg', 0.92);
