@@ -8,21 +8,21 @@
     :root {
       --bg-app: #0b0d11;
       --bg-panel: #13161d;
-      --bg-elevated: #1b1f29;
-      --bg-hover: #242936;
-      --border: #262c3a;
-      --border-strong: #374054;
+      --bg-elevated: #1a1f2a;
+      --bg-hover: #232a38;
+      --border: #252c3b;
+      --border-strong: #374156;
       --text-primary: #f1f5f9;
-      --text-secondary: #94a3b8;
-      --text-muted: #64748b;
+      --text-secondary: #a1b0c4;
+      --text-muted: #6c7b92;
       --accent: #38bdf8;
-      --accent-dim: rgba(56, 189, 248, 0.14);
-      --warn-bg: rgba(245, 158, 11, 0.11);
-      --warn-border: rgba(245, 158, 11, 0.45);
-      --warn-text: #fbbf24;
-      --radius: 10px;
+      --accent-soft: rgba(56, 189, 248, 0.13);
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.13);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.12);
+      --radius: 11px;
     }
-
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
@@ -30,23 +30,23 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       background: var(--bg-app);
       color: var(--text-primary);
-      line-height: 1.65;
-      font-size: 15px;
+      line-height: 1.62;
+      font-size: 14.5px;
     }
 
-    /* Top Header */
+    /* Header */
     .doc-header {
       position: sticky;
       top: 0;
       z-index: 50;
       height: 58px;
-      background: rgba(19, 22, 29, 0.92);
+      background: rgba(19, 22, 29, 0.94);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 22px;
+      padding: 0 20px;
       gap: 12px;
     }
     .brand {
@@ -59,576 +59,732 @@
       text-decoration: none;
     }
     .brand-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 999px;
-      background: var(--accent);
-      box-shadow: 0 0 12px var(--accent);
+      width: 28px; height: 28px; border-radius: 8px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(56,189,248,0.4);
+      color: var(--accent);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 14px;
     }
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .btn-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 7px 14px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      text-decoration: none;
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .search-box {
+      background: var(--bg-app);
       border: 1px solid var(--border-strong);
+      border-radius: 8px;
       color: var(--text-primary);
-      background: var(--bg-elevated);
-      transition: background 0.15s, border-color 0.15s;
+      padding: 6px 11px;
+      font-size: 13px;
+      width: 210px;
+      outline: none;
     }
-    .btn-link:hover {
-      background: var(--bg-hover);
-      border-color: var(--accent);
+    .search-box:focus { border-color: var(--accent); }
+    .btn-back {
+      background: var(--accent-soft);
+      border: 1px solid rgba(56,189,248,0.42);
+      color: var(--accent);
+      text-decoration: none;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
     }
-    .btn-primary {
-      background: var(--accent);
-      color: #07131e;
-      border-color: var(--accent);
-    }
-    .btn-primary:hover {
-      background: #7dd3fc;
-      border-color: #7dd3fc;
-    }
+    .btn-back:hover { background: rgba(56,189,248,0.22); }
 
     /* Layout */
     .layout {
-      max-width: 1200px;
+      max-width: 1240px;
       margin: 0 auto;
       display: grid;
-      grid-template-columns: 260px 1fr;
-      gap: 32px;
-      padding: 28px 24px 80px;
+      grid-template-columns: 245px minmax(0, 1fr);
+      gap: 28px;
+      padding: 24px 20px 64px;
     }
-
-    /* Sticky Sidebar TOC */
     .toc {
       position: sticky;
-      top: 82px;
+      top: 78px;
       align-self: start;
       background: var(--bg-panel);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 16px;
-      max-height: calc(100vh - 104px);
+      padding: 14px 12px;
+      max-height: calc(100vh - 96px);
       overflow-y: auto;
     }
     .toc-title {
       font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
       text-transform: uppercase;
+      letter-spacing: 0.08em;
       color: var(--text-muted);
-      margin: 0 0 10px 6px;
+      font-weight: 700;
+      padding: 0 8px 8px;
     }
     .toc a {
       display: block;
-      padding: 6px 10px;
-      border-radius: 6px;
+      padding: 6px 9px;
+      border-radius: 7px;
       color: var(--text-secondary);
       text-decoration: none;
-      font-size: 13.5px;
-      transition: background 0.12s, color 0.12s;
+      font-size: 13px;
+      transition: background 0.15s, color 0.15s;
     }
-    .toc a:hover {
-      background: var(--bg-hover);
-      color: var(--text-primary);
-    }
-    .toc .toc-sub {
-      padding-left: 20px;
-      font-size: 12.5px;
-      color: var(--text-muted);
-    }
+    .toc a:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .toc a.toc-sub { padding-left: 20px; font-size: 12.5px; color: var(--text-muted); }
 
     /* Main Content */
-    .content {
-      min-width: 0;
-    }
+    main { min-width: 0; }
     .hero {
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(19, 22, 29, 0.96) 60%);
+      background: linear-gradient(135deg, rgba(56,189,248,0.10), rgba(19,22,29,0.95) 60%);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 32px;
+      padding: 24px 26px;
       margin-bottom: 24px;
     }
-    .hero h1 {
-      margin: 0 0 10px;
-      font-size: 32px;
-      line-height: 1.2;
-      letter-spacing: -0.02em;
-    }
-    .hero p {
-      margin: 0;
-      color: var(--text-secondary);
-      font-size: 16px;
-      max-width: 68ch;
-    }
+    .hero h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.02em; }
+    .hero p { margin: 0; color: var(--text-secondary); max-width: 72ch; }
 
-    /* Callout Banners */
-    .callout {
-      border-radius: var(--radius);
-      padding: 16px 18px;
-      margin: 18px 0;
-      border: 1px solid var(--border);
-      background: var(--bg-panel);
-    }
-    .callout-warn {
-      background: var(--warn-bg);
-      border-color: var(--warn-border);
-    }
-    .callout-warn strong {
-      color: var(--warn-text);
-    }
-    .callout-tip {
-      background: var(--accent-dim);
-      border-color: rgba(56, 189, 248, 0.35);
-    }
-    .callout-tip strong {
-      color: var(--accent);
-    }
-    .callout p {
-      margin: 6px 0 0;
-      color: var(--text-secondary);
-      font-size: 14px;
-    }
-    .callout p:first-child { margin-top: 0; }
-
-    /* Sections */
     section {
       background: var(--bg-panel);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 26px 28px;
-      margin-bottom: 22px;
-      scroll-margin-top: 78px;
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      margin-bottom: 20px;
+      scroll-margin-top: 74px;
     }
     section h2 {
-      margin: 0 0 14px;
-      font-size: 22px;
-      letter-spacing: -0.01em;
+      margin: 0 0 12px;
+      font-size: 19px;
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       border-bottom: 1px solid var(--border);
       padding-bottom: 10px;
     }
     section h3 {
-      margin: 22px 0 8px;
-      font-size: 16px;
+      margin: 18px 0 8px;
+      font-size: 15px;
       color: var(--accent);
     }
-    section p {
-      margin: 0 0 12px;
-      color: var(--text-secondary);
-    }
-    section ul, section ol {
-      margin: 8px 0 14px;
-      padding-left: 22px;
-      color: var(--text-secondary);
-    }
-    section li {
-      margin-bottom: 6px;
-    }
-    section li strong {
-      color: var(--text-primary);
-    }
-
-    /* Feature Grid */
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 14px;
-      margin-top: 14px;
-    }
-    .card {
-      background: var(--bg-elevated);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 15px 16px;
-    }
-    .card h4 {
-      margin: 0 0 6px;
-      font-size: 14.5px;
-      color: var(--text-primary);
-    }
-    .card p {
-      margin: 0;
-      font-size: 13.2px;
-      color: var(--text-secondary);
-    }
-
-    /* Tables */
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin: 14px 0;
-      font-size: 13.8px;
-    }
-    th, td {
-      text-align: left;
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
-      vertical-align: top;
-    }
-    th {
-      color: var(--text-primary);
-      font-weight: 600;
-      background: var(--bg-elevated);
-    }
-    td {
-      color: var(--text-secondary);
-    }
-
-    /* Keyboard Key Badges */
-    kbd {
-      display: inline-block;
-      padding: 2px 7px;
-      font-size: 12px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      color: var(--text-primary);
-      background: var(--bg-elevated);
-      border: 1px solid var(--border-strong);
-      border-bottom-width: 2px;
-      border-radius: 5px;
-      white-space: nowrap;
-    }
+    p { margin: 8px 0 10px; color: var(--text-secondary); }
+    ul, ol { margin: 6px 0 12px; padding-left: 20px; color: var(--text-secondary); }
+    li { margin-bottom: 5px; }
+    strong { color: var(--text-primary); }
     code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12.8px;
-      padding: 2px 6px;
+      background: var(--bg-app);
+      border: 1px solid var(--border-strong);
       border-radius: 5px;
-      background: var(--bg-elevated);
-      color: var(--accent);
-      border: 1px solid var(--border);
+      padding: 1px 6px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12.5px;
+      color: #7dd3fc;
     }
 
-    .theme-swatches {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 10px;
-      margin-top: 12px;
+    /* Visual Tool Icon Grid */
+    .cat-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+      margin: 16px 0 8px;
     }
-    .swatch {
+    .tool-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+      gap: 10px;
+    }
+    .tool-card {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 10px 12px;
-      border-radius: 8px;
+      gap: 11px;
       background: var(--bg-elevated);
       border: 1px solid var(--border);
-      font-size: 13px;
-      color: var(--text-primary);
-    }
-    .swatch-dot {
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      border: 1px solid rgba(255,255,255,0.2);
-      flex-shrink: 0;
-    }
-
-    footer {
-      text-align: center;
-      color: var(--text-muted);
-      font-size: 13px;
-      margin-top: 40px;
-      padding-top: 18px;
-      border-top: 1px solid var(--border);
-    }
-    footer a {
-      color: var(--accent);
+      border-radius: 10px;
+      padding: 10px 12px;
       text-decoration: none;
+      color: inherit;
+      transition: border-color 0.15s, transform 0.12s, background 0.15s;
+    }
+    .tool-card:hover {
+      border-color: rgba(56,189,248,0.55);
+      background: var(--bg-hover);
+      transform: translateY(-1px);
+    }
+    .tool-ico {
+      width: 38px;
+      height: 38px;
+      flex: 0 0 38px;
+      border-radius: 9px;
+      background: var(--bg-app);
+      border: 1px solid var(--border-strong);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+    }
+    .tool-name { font-weight: 600; font-size: 13.5px; color: var(--text-primary); display: flex; align-items: center; gap: 6px; }
+    .tool-desc { font-size: 12px; color: var(--text-secondary); line-height: 1.35; margin-top: 2px; }
+
+    .chip-ico {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 3px 9px 3px 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      vertical-align: middle;
+      margin: 2px 4px 2px 0;
+    }
+    .chip-ico svg { color: var(--accent); width: 16px; height: 16px; }
+
+    .kbd {
+      display: inline-block;
+      background: var(--bg-app);
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      padding: 1px 5px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      font-family: ui-monospace, monospace;
     }
 
-    @media (max-width: 900px) {
-      .layout {
-        grid-template-columns: 1fr;
-        padding: 16px 14px 60px;
-      }
-      .toc {
-        position: static;
-        max-height: none;
-      }
-      section { padding: 20px 18px; }
-      .hero { padding: 22px 20px; }
-      .hero h1 { font-size: 26px; }
+    /* Callouts */
+    .callout {
+      border-radius: 9px;
+      padding: 11px 14px;
+      margin: 12px 0;
+      font-size: 13.5px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+    }
+    .callout.blue { background: var(--accent-soft); border-color: rgba(56,189,248,0.38); }
+    .callout.green { background: var(--green-soft); border-color: rgba(34,197,94,0.38); }
+    .callout.amber { background: var(--amber-soft); border-color: rgba(245,158,11,0.40); color: #fde68a; }
+
+    /* Two-column mini compare */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+      margin: 10px 0;
+    }
+    .mini-box {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px 14px;
+    }
+    .mini-box h4 { margin: 0 0 6px; font-size: 13.5px; display: flex; align-items: center; gap: 7px; }
+    .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+    /* Tables */
+    table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13.5px; }
+    th, td { text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--text-muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+    td { color: var(--text-secondary); }
+    .hidden-by-search { display: none !important; }
+
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; padding: 14px 12px 48px; }
+      .toc { position: static; max-height: none; }
+      .search-box { width: 140px; }
+      .doc-header { padding: 0 12px; }
     }
   </style>
 </head>
 <body>
-
   <header class="doc-header">
-    <a class="brand" href="./index.html">
-      <span class="brand-dot"></span>
-      <span>The GOAT Note — User Manual</span>
+    <a class="brand" href="#top">
+      <span class="brand-dot">G</span>
+      <span>The GOAT Note — Manual</span>
     </a>
     <div class="header-actions">
-      <a class="btn-link" href="https://github.com/rajinmd25/GOAT-Note" target="_blank" rel="noopener">GitHub</a>
-      <a class="btn-link btn-primary" href="./index.html">← Back to App</a>
+      <input id="manualSearch" class="search-box" type="search" placeholder="Search tools or tips…" aria-label="Search manual" />
+      <a class="btn-back" href="index.html">← Open App</a>
     </div>
   </header>
 
-  <div class="layout">
-    <aside class="toc" aria-label="Table of Contents">
-      <p class="toc-title">On this page</p>
-      <a href="#getting-started">1. Getting Started</a>
-      <a href="#workspace-modes">2. Infinite &amp; Page Modes</a>
-      <a href="#pens-ink">3. Pens, Highlighter &amp; Ink</a>
-      <a href="#eraser-laser">4. Eraser &amp; Laser Pointer</a>
-      <a href="#selection-editing">5. Selection &amp; Editing</a>
-      <a href="#geometry-tools">6. Geometry &amp; Drafting Tools</a>
-      <a class="toc-sub" href="#geo-instruments">Ruler &amp; Compass</a>
-      <a class="toc-sub" href="#dim-tools">Dimensioning Tools</a>
-      <a class="toc-sub" href="#trim-node">Quick Trim, Split &amp; Node Edit</a>
-      <a href="#rich-content">7. Text, LaTeX, Images &amp; Graphs</a>
-      <a href="#calculator">8. Scientific Calculator</a>
-      <a href="#files-sync">9. Files, Folders &amp; Saving</a>
-      <a href="#themes-settings">10. Themes &amp; Display Options</a>
-      <a href="#shortcuts">11. Keyboard Shortcuts</a>
-      <a href="#updates-troubleshooting">12. Updates &amp; Troubleshooting</a>
-    </aside>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Table of contents">
+      <div class="toc-title">Quick Guide</div>
+      <a href="#tool-symbols">All Tool Symbols</a>
+      <a href="#selection">Selection, Lasso & Node Edit</a>
+      <a href="#drawing">Pen, Highlighter & Fill</a>
+      <a href="#text-latex">Text Boxes & LaTeX</a>
+      <a href="#geometry">Shapes & Geometry</a>
+      <a href="#dimensions-snap">Dimensions & Snapping</a>
+      <a href="#graphs">Millimeter Graph Paper</a>
+      <a href="#pdf-calc-files">PDF, Calculator & Files</a>
+      <a href="#shortcuts">Keyboard Shortcuts</a>
+    </nav>
 
-    <main class="content">
+    <main>
       <div class="hero">
         <h1>The GOAT Note User Manual</h1>
-        <p>Everything you need to know about writing, sketching technical geometry, adding math equations, organizing local folders, and exporting PDFs in your free, offline-first note-taking workspace.</p>
+        <p>Find any tool by its exact toolbar symbol below, click it to jump straight to step-by-step instructions, or use the search bar at the top right.</p>
       </div>
 
-      <div class="callout callout-warn">
-        <p><strong>⚠️ Important Notice for Mobile &amp; Tablet Users</strong></p>
-        <p>The GOAT Note is built and optimized primarily for <strong>PC/desktop browsers</strong> (Windows, macOS, Linux — <strong>Chrome</strong> or <strong>Edge</strong> recommended). On phones and tablets, local folder sync (<code>.goatnote</code> direct folder saving) is not supported by most browsers, toolbar space may feel cramped, and keyboard shortcuts or some stylus hover behaviors may be limited.</p>
-        <p><strong>Browser Storage (IndexedDB) &amp; Backups:</strong> Without a connected PC folder, your notes are saved inside your browser's temporary storage (<strong>IndexedDB</strong>). Clearing browser cache/site data or running low on device storage can erase those notes. Use the visible <strong>Import</strong> and <strong>Export</strong> buttons at the <strong>bottom-left of the Explorer sidebar</strong> to back up and restore your notes regularly. On phones and tablets, the app also displays a backup reminder before you leave or close the page—it never forces you to stay, so you can export a backup or close anytime.</p>
+      <div class="callout amber" role="alert" style="margin-bottom:20px;">
+        <strong style="color:#fbbf24;display:inline-flex;align-items:center;gap:7px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          Important Warning for Tablet &amp; Mobile Users
+        </strong>
+        <p style="margin:6px 0 0;color:#fde68a;">
+          Most tablet and mobile browsers do not support direct local folder syncing, so your notes are saved <strong>only inside your browser's local storage</strong>. Clearing site data/cache, switching browsers, or using private/incognito mode can permanently delete your notes. Please <strong>export regular <code>.goatnote</code> backups</strong> using the sidebar <strong>Export</strong> button (or <strong>Settings → Export All Notes</strong>) to keep your work safe.
+        </p>
       </div>
 
-      <!-- 1. GETTING STARTED -->
-      <section id="getting-started">
-        <h2>1. Getting Started</h2>
-        <p>The GOAT Note runs completely inside your browser as a single self-contained file (<code>index.html</code>). There are no accounts, subscriptions, or cloud uploads required.</p>
-        <div class="grid">
-          <div class="card">
-            <h4>Open Online</h4>
-            <p>Visit the hosted app on GitHub Pages in Chrome, Edge, or any modern desktop browser. Once loaded, your notes stay private on your device.</p>
-          </div>
-          <div class="card">
-            <h4>Run Completely Offline</h4>
-            <p>Download <code>index.html</code> (and <code>manual.html</code> for offline help) from the repository and double-click <code>index.html</code> anytime without internet.</p>
-          </div>
-          <div class="card">
-            <h4>Check What's New</h4>
-            <p>Click the version badge or <strong>? Manual</strong> link at the bottom of the Explorer sidebar anytime—both stay visible whether you use Browser Storage or a connected local folder.</p>
-          </div>
+      <!-- 1. VISUAL TOOL SYMBOL MAP -->
+      <section id="tool-symbols">
+        <h2>All Tool Symbols at a Glance</h2>
+
+        <div class="cat-label">Select & Edit</div>
+        <div class="tool-grid">
+          
+      <a class="tool-card" href="#selection">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Select / Box Select <span class="kbd">V</span></div>
+          <div class="tool-desc">Click, marquee-select, move, resize & rotate</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#selection">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 22a5 5 0 0 1-2-4"/><path d="M7 16.93c.96.43 1.96.74 2.99.91"/><path d="M3.34 14A6.8 6.8 0 0 1 2 10c0-4.42 4.48-8 10-8s10 3.58 10 8a7.19 7.19 0 0 1-.33 2"/><path d="M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/><path d="M14.33 22h-.09a.35.35 0 0 1-.24-.32v-10a.34.34 0 0 1 .33-.34c.08 0 .15.03.21.08l7.34 6a.33.33 0 0 1-.21.59h-4.49l-2.57 3.85a.35.35 0 0 1-.28.14z"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Lasso Select </div>
+          <div class="tool-desc">Freehand loop (fully inside items only)</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#selection">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="18" x2="18" y2="6"/><circle cx="6" cy="18" r="2.6" fill="currentColor"/><circle cx="18" cy="6" r="2.6" fill="none"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Node / Endpoint Edit </div>
+          <div class="tool-desc">Drag vertices, extend lines & edit spline points</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#selection">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Pan Canvas <span class="kbd">H</span></div>
+          <div class="tool-desc">Move around infinite or zoomed pages</div>
+        </div>
+      </a>
+        </div>
+
+        <div class="cat-label">Write, Highlight & Erase</div>
+        <div class="tool-grid">
+          
+      <a class="tool-card" href="#drawing">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Pen <span class="kbd">P</span></div>
+          <div class="tool-desc">Freehand ink (solid or dashed styles)</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#drawing">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Highlighter </div>
+          <div class="tool-desc">Semi-transparent color, opacity & size</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#drawing">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="7" r="3" fill="#ef4444" stroke="#ef4444"/><path d="m14.5 9.5-9.5 9.5"/><path d="M17 2v1"/><path d="M22 7h-1"/><path d="m20.5 3.5-.7.7"/><path d="m20.5 10.5-.7-.7"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Laser Pointer </div>
+          <div class="tool-desc">Temporary presentation trail</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#drawing">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Eraser <span class="kbd">E</span></div>
+          <div class="tool-desc">Erase strokes; click again for size</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#drawing">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"/><path d="m5 2 5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Paint Bucket <span class="kbd">G</span></div>
+          <div class="tool-desc">Fill closed shapes (solid or hatching)</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#text-latex">
+        <div class="tool-ico"><span style="font-family:Georgia,serif;font-weight:700;font-size:17px;line-height:1;">T</span></div>
+        <div class="tool-meta">
+          <div class="tool-name">Text Box </div>
+          <div class="tool-desc">Editable text with BG color & opacity</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#text-latex">
+        <div class="tool-ico"><span style="font-family:Georgia,serif;font-style:italic;font-weight:700;font-size:15px;line-height:1;">√x</span></div>
+        <div class="tool-meta">
+          <div class="tool-name">LaTeX Equation </div>
+          <div class="tool-desc">MathJax formulas, multi-line & BG fill</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#pdf-calc-files">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Insert Image </div>
+          <div class="tool-desc">Add images from file or Ctrl+V paste</div>
+        </div>
+      </a>
+        </div>
+
+        <div class="cat-label">Shapes & Technical Geometry</div>
+        <div class="tool-grid">
+          
+      <a class="tool-card" href="#geometry">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="20" x2="20" y2="4"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Line </div>
+          <div class="tool-desc">Straight line (hold Shift to snap 15°)</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#geometry">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="20" x2="20" y2="4"/><polyline points="10 4 20 4 20 14"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Arrow </div>
+          <div class="tool-desc">Straight arrow (Shift snaps 15°)</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#geometry">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Rectangle </div>
+          <div class="tool-desc">Drag box (Shift for square)</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#geometry">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Circle </div>
+          <div class="tool-desc">Drag outward from center</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#geometry">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="9" ry="6"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Ellipse </div>
+          <div class="tool-desc">Hold Shift for exact circle</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#geometry">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 4 21 19 3 19"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Triangle </div>
+          <div class="tool-desc">Hold Shift for equilateral</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#geometry">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 3 20 9 17 19 7 19 4 9"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Polygon </div>
+          <div class="tool-desc">Regular polygon from center</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#geometry">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18 C7 4, 17 20, 20 6"/><circle cx="4" cy="18" r="2.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><circle cx="20" cy="6" r="2.2" fill="currentColor" stroke="none"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Spline Curve </div>
+          <div class="tool-desc">Smooth curve through clicked points</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#geometry">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 8.7 15.3 2.7a1 1 0 0 0-1.4 0l-11 11a1 1 0 0 0 0 1.4l6 6a1 1 0 0 0 1.4 0l11-11a1 1 0 0 0 0-1.4z"/><path d="m7.5 10.5 2 2"/><path d="m10.5 7.5 2 2"/><path d="m13.5 4.5 2 2"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Ruler </div>
+          <div class="tool-desc">cm/mm straightedge with angle & length locks</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#geometry">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2"/><path d="M10.5 6.8 6 20"/><path d="M13.5 6.8 18 20"/><path d="M8 14h8"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Compass </div>
+          <div class="tool-desc">Red pin, blue radius tip & green sweep top</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#geometry">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Trim / Split </div>
+          <div class="tool-desc">Quick-trim segments or split strokes</div>
+        </div>
+      </a>
+        </div>
+
+        <div class="cat-label">Dimensions, Graphing & Utilities</div>
+        <div class="tool-grid">
+          
+      <a class="tool-card" href="#dimensions-snap">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="5" x2="4" y2="19"/><line x1="20" y1="5" x2="20" y2="19"/><line x1="4" y1="12" x2="20" y2="12"/><polyline points="8 9 4 12 8 15"/><polyline points="16 9 20 12 16 15"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Length Dimension </div>
+          <div class="tool-desc">Measure distance between 2 snapped points</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#dimensions-snap">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><line x1="12" y1="12" x2="17.6" y2="6.4"/><polyline points="14 6.4 17.6 6.4 17.6 10"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Radius Dimension </div>
+          <div class="tool-desc">Measure radius from center to edge</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#dimensions-snap">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19L19 19"/><path d="M4 19L14 5"/><path d="M12.5 19a8.5 8.5 0 0 0-3.7-7"/><polyline points="11.5 16 12.5 19 15 17"/><polyline points="7.5 14 8.8 12 11.2 12.8"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Angle Dimension </div>
+          <div class="tool-desc">Click vertex, then ray 1, then ray 2</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#dimensions-snap">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"/><path d="m5 8 4 4"/><path d="m12 15 4 4"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Global Snapping </div>
+          <div class="tool-desc">Toggle endpoints, intersections, centers & edges</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#graphs">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M6 16c2.5-6 4.5-6 6.5 0s4 6 6.5-4"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Graph Paper Plot </div>
+          <div class="tool-desc">Dark/Light mm paper, live curves & scale</div>
+        </div>
+      </a>
+          
+      <a class="tool-card" href="#pdf-calc-files">
+        <div class="tool-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><circle cx="8.5" cy="11" r="0.7" fill="currentColor"/><circle cx="12" cy="11" r="0.7" fill="currentColor"/><circle cx="15.5" cy="11" r="0.7" fill="currentColor"/><circle cx="8.5" cy="14.5" r="0.7" fill="currentColor"/><circle cx="12" cy="14.5" r="0.7" fill="currentColor"/><circle cx="15.5" cy="14.5" r="0.7" fill="currentColor"/><line x1="8" y1="18" x2="12.5" y2="18"/><circle cx="15.5" cy="18" r="0.7" fill="currentColor"/></svg></div>
+        <div class="tool-meta">
+          <div class="tool-name">Scientific Calculator </div>
+          <div class="tool-desc">Floating unbranded math & matrix calculator</div>
+        </div>
+      </a>
         </div>
       </section>
 
-      <!-- 2. WORKSPACE MODES -->
-      <section id="workspace-modes">
-        <h2>2. Infinite Canvas &amp; Page Modes</h2>
-        <p>Click the mode badge next to the sidebar button in the top-left bar (<code>Infinite</code> or <code>Page</code>) to configure your note's layout and page settings.</p>
+      <!-- 2. SELECTION, LASSO & NODE EDIT -->
+      <section id="selection">
+        <h2><span class="chip-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg><span>Selection</span></span> <span class="chip-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 22a5 5 0 0 1-2-4"/><path d="M7 16.93c.96.43 1.96.74 2.99.91"/><path d="M3.34 14A6.8 6.8 0 0 1 2 10c0-4.42 4.48-8 10-8s10 3.58 10 8a7.19 7.19 0 0 1-.33 2"/><path d="M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/><path d="M14.33 22h-.09a.35.35 0 0 1-.24-.32v-10a.34.34 0 0 1 .33-.34c.08 0 .15.03.21.08l7.34 6a.33.33 0 0 1-.21.59h-4.49l-2.57 3.85a.35.35 0 0 1-.28.14z"/></svg><span>Lasso</span></span> <span class="chip-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="18" x2="18" y2="6"/><circle cx="6" cy="18" r="2.6" fill="currentColor"/><circle cx="18" cy="6" r="2.6" fill="none"/></svg><span>Node Edit</span></span> Selection & Editing</h2>
+
+        <h3>Box Select (Drag Direction Matters)</h3>
+        <div class="two-col">
+          <div class="mini-box">
+            <h4><span class="swatch" style="background:#38bdf8;"></span> Left → Right (Window Select)</h4>
+            <p style="margin:0;">Draws a <strong>solid blue box</strong>. Selects only items that lie <strong>completely inside</strong> the box.</p>
+          </div>
+          <div class="mini-box">
+            <h4><span class="swatch" style="background:#22c55e;"></span> Right → Left (Crossing Select)</h4>
+            <p style="margin:0;">Draws a <strong>dashed green box</strong>. Selects anything the box <strong>touches or crosses</strong>.</p>
+          </div>
+        </div>
         <ul>
-          <li><strong>Infinite Mode:</strong> An endless canvas ideal for brainstorming, derivations, and large technical diagrams. Toggle optional A4 page border lines using the grid button in the top-right toolbar when you want visual page boundaries.</li>
-          <li><strong>Page Mode:</strong> Structured pages with consistent dimensions—ideal for lecture handouts, printable notes, and multi-page PDF annotation.</li>
-          <li><strong>Background Color &amp; Style (Both Modes):</strong> Choose from preset swatches or a custom color picker, and toggle between <strong>Clear</strong> (plain page / dot grid) and <strong>Lined</strong> (horizontal notebook rules) inside the Note &amp; Page Settings modal. Line and dot contrast automatically adapts to light or dark backgrounds.</li>
-          <li><strong>Navigation:</strong> Pan freely using the <strong>Pan (Hand)</strong> tool, middle-mouse drag, <kbd>Space</kbd> + drag, or scroll wheel. Zoom with <kbd>Ctrl</kbd> + scroll wheel or the bottom-right zoom controls (<code>-</code>, <code>100%</code>, <code>+</code>, <code>Reset</code>).</li>
+          <li><strong>Rotated bounding boxes:</strong> Rotating any object (text, LaTeX, image, graph, shape, or drawn lines) keeps its selection border, resize handles, and box-select hit-testing aligned to its exact angle.</li>
+          <li><strong>Selection bar actions:</strong> Change color, size, font, opacity, dash style, rotate ±15°, lock/unlock, or delete selected items.</li>
+          <li><strong>Add to selection:</strong> Hold <span class="kbd">Shift</span> while selecting.</li>
+        </ul>
+
+        <h3>Lasso Select</h3>
+        <ul>
+          <li>Draw a freehand loop around items. <strong>Only items completely inside the loop</strong> are selected (both draw directions behave the same).</li>
+          <li>A single click with the Lasso tool intentionally selects nothing.</li>
+        </ul>
+
+        <h3>Node / Endpoint Edit</h3>
+        <ul>
+          <li>Select geometry or a spline first, then click <strong>Node Edit</strong> to reveal vertex handles.</li>
+          <li><strong>Extend straight lines & arrows:</strong> Drag an endpoint along its extension guide line; it snaps cleanly to intersections with other strokes.</li>
+          <li><strong>Edit spline curves:</strong> Drag individual control points to reshape the smooth curve in real time.</li>
         </ul>
       </section>
 
-      <!-- 3. PENS & HIGHLIGHTER -->
-      <section id="pens-ink">
-        <h2>3. Pens, Highlighter &amp; Ink</h2>
-        <p>The top toolbar holds your customizable pen slots, a highlighter, a pressure toggle, and palm rejection for drawing tablets.</p>
+      <!-- 3. DRAWING -->
+      <section id="drawing">
+        <h2><span class="chip-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Pen</span></span> <span class="chip-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg><span>Highlighter</span></span> <span class="chip-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"/><path d="m5 2 5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z"/></svg><span>Paint Bucket</span></span> Drawing & Fills</h2>
         <ul>
-          <li><strong>Custom Pens &amp; Editable Color Palettes:</strong> Click any pen button to draw, or click the <em>active</em> pen again to edit its color and thickness. Click <strong>Edit Palette</strong> inside the Pen, Highlighter, or Laser color menu to add, replace, remove, or reset swatches—your custom palettes stay saved automatically. Click <strong>+</strong> to add a new pen slot.</li>
-          <li><strong>Quick Numpad Switching:</strong> Press <kbd>Numpad 1</kbd>–<kbd>9</kbd> to switch to pens 1–9, and <kbd>Numpad 0</kbd> for pen 10.</li>
-          <li><strong>Quick Resize:</strong> Hold <kbd>Alt</kbd> + drag on the canvas to resize the active pen width on the fly.</li>
-          <li><strong>Highlighter:</strong> Click the Highlighter button to activate, and click it again to customize color, opacity (up to <strong>100%</strong>, <strong>80%</strong> by default), and size. Highlighters automatically render <strong>under strokes and geometry components</strong> and <strong>over any images beneath them</strong> so your writing always stays crisp and readable.</li>
-          <li><strong>Stylus Pressure Sensitivity:</strong> Toggle the wave/curve icon in the top-right bar to enable or disable pressure-based line thickness for drawing tablets and pens.</li>
-          <li><strong>Stylus Only Mode (Palm Rejection):</strong> Toggle the nib icon in the top-right bar to prevent accidental drawing with your hand while still letting you <strong>pan, pinch-to-zoom, select, and move objects</strong> with touch.</li>
+          <li><strong>Pen:</strong> Smooth freehand ink. Select any stroke to switch between <strong>Solid</strong> and <strong>Dashed</strong> lines with adjustable dash and gap lengths.</li>
+          <li><strong>Highlighter:</strong> Semi-transparent ink that sits smoothly behind/over notes. Click the Highlighter icon again to adjust color, opacity, and width.</li>
+          <li><strong>Laser Pointer:</strong> Temporary glowing pointer for explaining or screen-sharing without leaving ink behind.</li>
+          <li><strong>Eraser:</strong> Click again to change eraser size.</li>
+          <li><strong>Paint Bucket:</strong> Click inside any closed shape to add a <strong>Solid</strong> or <strong>Hatched</strong> fill. Select the fill afterward to adjust its color and opacity.</li>
         </ul>
       </section>
 
-      <!-- 4. ERASER & LASER -->
-      <section id="eraser-laser">
-        <h2>4. Eraser &amp; Laser Pointer</h2>
+      <!-- 4. TEXT & LATEX -->
+      <section id="text-latex">
+        <h2><span class="chip-ico"><span style="font-family:Georgia,serif;font-weight:700;font-size:17px;line-height:1;">T</span><span>Text Box</span></span> <span class="chip-ico"><span style="font-family:Georgia,serif;font-style:italic;font-weight:700;font-size:15px;line-height:1;">√x</span><span>LaTeX</span></span> Text Boxes & LaTeX Equations</h2>
+
+        <h3>Background Color & Opacity (Both Text & LaTeX)</h3>
         <ul>
-          <li><strong>Eraser (<kbd>E</kbd>):</strong> Click the Eraser tool to erase. Click it again while active to adjust the eraser radius and switch between:
+          <li>Both the <strong>Text Editor</strong>, <strong>LaTeX Editor</strong>, and the <strong>Selection Bar</strong> include a <code>BG</code> color picker and an opacity slider (<code>0% / Off</code> to <code>100%</code>).</li>
+          <li>Picking a background color while opacity is <code>Off</code> automatically sets opacity to <code>80%</code> so it shows right away.</li>
+          <li>Drag the opacity slider back to <code>0%</code> (<code>Off</code>) to remove the background fill completely.</li>
+          <li>Existing text and LaTeX boxes default to no fill (transparent) and work with rotation and PDF export.</li>
+        </ul>
+
+        <h3>Smart Text Editor Topbar</h3>
+        <p>The floating toolbar above the text box automatically shifts left/right inside the window edges and flips below the text box when near the top of the screen so it never cuts off.</p>
+
+        <h3>Multi-Line LaTeX Equations</h3>
+        <ul>
+          <li>Type bare <code>\\</code> for new lines—The GOAT Note automatically wraps them at render time so they display on multiple lines without altering your saved source text.</li>
+          <li><strong>Left-align multiple lines:</strong> Start each line with <code>&amp;</code> (or put <code>&amp;</code> before <code>=</code> to align equals signs):</li>
+        </ul>
+        <div class="callout blue">
+          <code>&amp;s = ut + \frac{1}{2}at^2 \\ &amp;u = 0 \\ &amp;a = 4ms^{-2}</code>
+        </div>
+        <ul>
+          <li><strong>Existing environments untouched:</strong> Matrices, cases, tables, and explicit <code>\begin{aligned}</code> / <code>\begin{gathered}</code> blocks render normally without double-wrapping.</li>
+          <li><strong>Equation → Graph shortcut:</strong> Right-click any LaTeX equation or point table and choose <strong>Insert Graph</strong>.</li>
+        </ul>
+      </section>
+
+      <!-- 5. GEOMETRY -->
+      <section id="geometry">
+        <h2><span class="chip-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 8.7 15.3 2.7a1 1 0 0 0-1.4 0l-11 11a1 1 0 0 0 0 1.4l6 6a1 1 0 0 0 1.4 0l11-11a1 1 0 0 0 0-1.4z"/><path d="m7.5 10.5 2 2"/><path d="m10.5 7.5 2 2"/><path d="m13.5 4.5 2 2"/></svg><span>Ruler</span></span> <span class="chip-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2"/><path d="M10.5 6.8 6 20"/><path d="M13.5 6.8 18 20"/><path d="M8 14h8"/></svg><span>Compass</span></span> <span class="chip-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18 C7 4, 17 20, 20 6"/><circle cx="4" cy="18" r="2.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><circle cx="20" cy="6" r="2.2" fill="currentColor" stroke="none"/></svg><span>Spline</span></span> Shapes & Technical Geometry</h2>
+        <ul>
+          <li><strong>Shapes:</strong> Drag to place Line, Arrow, Rectangle, Circle, Ellipse, Triangle, or Polygon. Hold <span class="kbd">Shift</span> to constrain angles (15° steps) or proportions (square/circle/equilateral).</li>
+          <li><strong>Ruler:</strong> Drag body to move, drag ends to rotate/resize. Use the angle and length locks when you want values editable only by typing.</li>
+          <li><strong>Compass:</strong> Drag the <strong>red pin</strong> to place center, the <strong>blue tip</strong> to set radius (snaps to endpoints/intersections), and the <strong>green top</strong> to sweep arcs or full circles.</li>
+          <li><strong>Exact arc intersections:</strong> Compass arcs use exact circle-circle and circle-line intersection math so construction snaps stay dead-center without jitter.</li>
+          <li><strong>Spline Curve:</strong> Click sequential points to build a smooth interpolating curve. Double-click, press <span class="kbd">Enter</span>, or right-click to finish.</li>
+          <li><strong>Trim / Split:</strong> Click the Trim icon to switch between <strong>Quick Trim</strong> (removes crossing tails) and <strong>Split Stroke</strong> (breaks a stroke into parts).</li>
+        </ul>
+      </section>
+
+      <!-- 6. DIMENSIONS & GLOBAL SNAPPING -->
+      <section id="dimensions-snap">
+        <h2><span class="chip-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="5" x2="4" y2="19"/><line x1="20" y1="5" x2="20" y2="19"/><line x1="4" y1="12" x2="20" y2="12"/><polyline points="8 9 4 12 8 15"/><polyline points="16 9 20 12 16 15"/></svg><span>Dimensions</span></span> <span class="chip-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"/><path d="m5 8 4 4"/><path d="m12 15 4 4"/></svg><span>Global Snapping</span></span> Dimensions & Global Snapping</h2>
+        <ul>
+          <li><strong>Length Dimension:</strong> Drag between two points to show a CAD-style extension line and distance label.</li>
+          <li><strong>Radius Dimension:</strong> Drag from a circle/arc center to its edge.</li>
+          <li><strong>Angle Dimension:</strong> Click the vertex first, then ray 1, then ray 2.</li>
+          <li><strong>Unified Global Snapping:</strong> Toggle endpoints, intersections, centers, or stroke edges once in the <strong>Snapping</strong> popover. Every geometry stroke, shape, arc, and graph follows this single global setting automatically (there is no separate per-graph snap switch).</li>
+          <li><strong>Reliable on busy pages:</strong> User stroke segments are always prioritized before graph grid lines so line-to-line intersections stay active even on pages with multiple graphs and compass arcs.</li>
+        </ul>
+      </section>
+
+      <!-- 7. GRAPH PAPER -->
+      <section id="graphs">
+        <h2><span class="chip-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M6 16c2.5-6 4.5-6 6.5 0s4 6 6.5-4"/></svg><span>Graph Paper</span></span> Millimeter Graph Paper</h2>
+        <p>Every graph uses true constant-square millimeter graph paper in either <strong>Dark</strong> or <strong>Light</strong> theme with a bright <strong>cyan outer border</strong> so it never blends into the red 10-square grid lines.</p>
+        <ul>
+          <li><strong>1 / 5 / 10-square grid:</strong> Every 1 small square is a thin line, every 5 squares is a medium line, and every 10 squares is a bold red major line anchored to the <code>(0, 0)</code> origin.</li>
+          <li><strong>Automatic 5-square axis numbers:</strong> Number labels and tick marks appear automatically every 5 small squares along both axes based on your scale (default exact <code>X=2:1, Y=2:1</code> gives <code>-7.5, -5, -2.5, 2.5, 5, 7.5</code> on both axes).</li>
+          <li><strong>Direct canvas manipulation:</strong>
             <ul>
-              <li><strong>Size (Partial) Mode:</strong> Cuts through and erases just the part of a stroke you drag over.</li>
-              <li><strong>Whole-Stroke Mode:</strong> Removes an entire stroke the moment the eraser touches it.</li>
+              <li><span class="chip-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="#38bdf8"/></svg><span>Origin Handle</span></span> Drag the <code>(0, 0)</code> intersection to pan axes smoothly along the frozen grid paper.</li>
+              <li><strong>Click the Scale Note</strong> (bottom-right, e.g. <code>X=2:1, Y=2:1</code>) to edit the scale directly on the canvas.</li>
+              <li><strong>Resize any edge</strong> to add or remove squares while keeping line weights, numbers, and grid phase constant.</li>
             </ul>
           </li>
-          <li><strong>Laser Pointer:</strong> Draws a glowing temporary presentation trail that fades away automatically—perfect for teaching, screen sharing, or explaining diagrams without leaving permanent ink. Click the <em>active</em> Laser button again to open its editable color palette and change the pointer color.</li>
-          <li><strong>Paint Bucket (<kbd>G</kbd>):</strong> Click any enclosed region to fill it. To ignore overlapping strokes, drag a box with the Paint Bucket (left to right for enclosed strokes, right to left for crossing strokes) to pick specific boundary strokes, then click inside to fill only within those strokes. Drag an empty box or click <strong>Clear Boundary Selection</strong> in the Paint Bucket menu to reset. Click the active Paint Bucket button again to choose between <strong>Solid Fill</strong> and <strong>Hatching</strong> patterns.</li>
+          <li><strong>Top-right corner controls (when a graph is selected):</strong>
+            <ul>
+              <li><strong>× Delete</strong> — remove the graph.</li>
+              <li><span class="chip-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Object Lock</span></span> — freeze moving, resizing, and editing.</li>
+              <li><span class="chip-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4z"/></svg><span>Edit Lock</span></span> — block origin dragging, inline scale editing, and double-click Graph Editor while still allowing move and resize.</li>
+            </ul>
+          </li>
+          <li><strong>Crisp PDF export:</strong> Graphs export live as vectors so grid lines, 5-square numbers, curves, and the Scale Note always match the canvas identically.</li>
         </ul>
       </section>
 
-      <!-- 5. SELECTION & EDITING -->
-      <section id="selection-editing">
-        <h2>5. Selection &amp; Editing</h2>
+      <!-- 8. PDF, CALCULATOR & FILES -->
+      <section id="pdf-calc-files">
+        <h2><span class="chip-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><circle cx="8.5" cy="11" r="0.7" fill="currentColor"/><circle cx="12" cy="11" r="0.7" fill="currentColor"/><circle cx="15.5" cy="11" r="0.7" fill="currentColor"/><circle cx="8.5" cy="14.5" r="0.7" fill="currentColor"/><circle cx="12" cy="14.5" r="0.7" fill="currentColor"/><circle cx="15.5" cy="14.5" r="0.7" fill="currentColor"/><line x1="8" y1="18" x2="12.5" y2="18"/><circle cx="15.5" cy="18" r="0.7" fill="currentColor"/></svg><span>Calculator</span></span> <span class="chip-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg><span>Images</span></span> PDF, Calculator & Note Files</h2>
         <ul>
-          <li><strong>Select / Box Select (<kbd>V</kbd>):</strong> Click any object to select it, or drag a rectangle around multiple items (strokes, geometry, text, equations, images, fills, and dimensions). Box selection follows AutoCAD direction rules: drag <strong>left to right</strong> (solid blue window box) to select only items completely inside the box, or drag <strong>right to left</strong> (dashed green crossing box) to select everything the box touches or crosses. Matching items highlight live while you drag, and selected objects stay highlighted (blue when unlocked, amber when locked).</li>
-          <li><strong>Lasso Select:</strong> Use the dedicated Lasso button right beside Select to draw a freeform loop around exactly the items you want to grab.</li>
-          <li><strong>Move, Copy, Resize &amp; Rotate:</strong> Drag inside a selection to move it, hold <kbd>Alt</kbd> and drag to duplicate and move copies while keeping the originals in place, drag the corner handles to resize, or drag the top circular rotation handle to rotate freely. A compact floating selection menu appears directly above the selection box (flipping below if near the top toolbar) with color, size, <strong>Solid / Dashed</strong> toggle, live <strong>Dash</strong> and <strong>Gap</strong> sliders for dashed strokes, <strong>Rotate -15° / +15°</strong>, and <strong>Delete</strong>.</li>
-          <li><strong>Undo &amp; Redo:</strong> Use the toolbar arrows or press <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd>.</li>
-          <li><strong>Delete:</strong> Select one or more objects and press <kbd>Delete</kbd> or <kbd>Backspace</kbd>.</li>
+          <li><strong>PDF Annotation & Export:</strong> Import PDFs to annotate directly over pages, and export single pages or infinite canvases to crisp PDFs.</li>
+          <li><strong>Floating Scientific Calculator:</strong> Built-in unbranded scientific calculator with draggable window, resizable UI scale, expressions, matrices, and history.</li>
+          <li><strong>Two `.goatnote` formats supported:</strong>
+            <ul>
+              <li><strong>Raw local folder note</strong> (<code>{ id, title, pages: [...] }</code>) — opens directly inside a connected PC folder and also imports via Settings.</li>
+              <li><strong>Settings backup file</strong> (<code>{ format: "goat-note-single", note: ... }</code>) — produced by Settings → Export Note.</li>
+            </ul>
+          </li>
+          <li><strong>Privacy & offline storage:</strong> All notes and settings stay stored locally in your browser (or your connected local folder).</li>
         </ul>
       </section>
 
-      <!-- 6. GEOMETRY & DRAFTING TOOLS -->
-      <section id="geometry-tools">
-        <h2>6. Geometry &amp; Drafting Tools</h2>
-        <p>The second toolbar row gives you precision CAD-inspired shapes, dashed-line drawing, virtual instruments, snapping, trimming, and dimensioning right next to your handwriting.</p>
-        <div class="grid">
-          <div class="card">
-            <h4>Dashed Path</h4>
-            <p>Click the dashed-line button at the far left of the geometry toolbar to toggle dashed drawing for pens, highlighters, shapes, arrows, and compass arcs. Click it again while on to adjust <strong>Dash Length</strong> and <strong>Space / Gap</strong> with a live preview. Arrowheads always remain solid.</p>
-          </div>
-          <div class="card">
-            <h4>Line &amp; Arrow</h4>
-            <p>Hold <kbd>Shift</kbd> to snap to 15° angles. Choose arrow style: <strong>End</strong> (one-sided), <strong>Both Ends</strong> (double-sided), or <strong>Middle</strong> arrowhead.</p>
-          </div>
-          <div class="card">
-            <h4>Rectangle &amp; Ellipse</h4>
-            <p>Hold <kbd>Shift</kbd> while dragging to lock a perfect <strong>Square</strong> or <strong>Circle</strong>.</p>
-          </div>
-          <div class="card">
-            <h4>Circle, Triangle &amp; Polygon</h4>
-            <p>Drag from center for circles and regular polygons (set the number of sides <code>N</code> in the bar). Hold <kbd>Shift</kbd> on Triangle for an equilateral triangle.</p>
-          </div>
-          <div class="card">
-            <h4>Snapping Options</h4>
-            <p>Click the magnet/snap button at the right end of the geometry bar to toggle snapping to endpoints, intersections, centers, stroke edges, or all at once.</p>
-          </div>
-        </div>
-
-        <h3 id="geo-instruments">Virtual Ruler &amp; Compass</h3>
-        <ul>
-          <li><strong>Ruler:</strong> Shows live <code>cm/mm</code> markings, can be resized and rotated, snaps to endpoints and intersections, and includes lock buttons to freeze the <strong>Angle</strong> or <strong>Length</strong> so they can only be changed by typing exact values.</li>
-          <li><strong>Compass:</strong> Drag the <strong>red pin</strong> to place the center, drag the <strong>blue tip</strong> to set the radius and snap to geometry, and drag the <strong>green top</strong> to sweep a crisp arc or full circle. Sweeping past 360° or dragging backward in a single hold never overlaps or doubles up the arc.</li>
-        </ul>
-
-        <h3 id="dim-tools">Dimensioning Tools</h3>
-        <ul>
-          <li><strong>CAD Length Dimension:</strong> Click/drag between two points to measure and annotate distance. Snaps to endpoints and strokes.</li>
-          <li><strong>CAD Radius Dimension:</strong> Drag from a circle's center to its edge (or snap directly onto a drawn circle) to place a radius callout.</li>
-          <li><strong>CAD Angle Dimension:</strong> Click the <strong>Vertex</strong>, then <strong>Ray 1</strong>, then <strong>Ray 2</strong>, and move your cursor to place the angle arc and readout (supports both minor and reflex angles).</li>
-        </ul>
-
-        <h3 id="trim-node">Quick Trim, Split Stroke &amp; Node / Endpoint Edit</h3>
-        <ul>
-          <li><strong>Quick Trim (AutoCAD-style):</strong> Click the Trim button to switch between <strong>Quick Trim</strong> and <strong>Split Stroke</strong>. In Quick Trim, hover to preview the highlighted segment between intersections, then click or drag across segments to trim them cleanly (including dashed arrows).</li>
-          <li><strong>Split Stroke:</strong> Pick <strong>Split Stroke</strong> from the Trim dropdown (the button switches to the split-line icon). First click a single stroke to select it (or start with one stroke already selected), then hover using any enabled snap point (endpoint, intersection, center, or stroke edge) and click on that stroke to split it into two separate strokes while keeping its style, dashes, and arrowheads. For closed shapes like circles or squares, click two distinct points on the shape to split it cleanly into two open pieces. Clicking too close to an end keeps the stroke selected so you can pick another point.</li>
-          <li><strong>Node / Endpoint Edit:</strong> First select the geometry item(s) you want to edit using the main <strong>Select</strong> tool, then click <strong>Node Edit</strong>. The selection bounding box hides while you're in Node Edit so you can drag vertices, endpoints, or curve handles cleanly (or box-select multiple overlapping endpoints on the selected items). Snap guides help you align and extend lines along their exact original angle, and switching back restores the bounding box.</li>
-          <li><strong>Spline Tool:</strong> Click the Spline button on the geometry toolbar, then click sequential points on the canvas to draw a smooth interpolating curve that passes directly through every point. It shows a live preview and snaps to geometry, grids, and graphs. Press <kbd>Enter</kbd>, <strong>double-click</strong>, or <strong>right-click</strong> to finish the curve (uses your active pen's color, width, and line style); press <kbd>Backspace</kbd> to undo the last point or <kbd>Esc</kbd> to cancel.</li>
-        </ul>
-      </section>
-
-      <!-- 7. RICH CONTENT -->
-      <section id="rich-content">
-        <h2>7. Text, LaTeX, Images &amp; Graphs</h2>
-        <ul>
-          <li><strong>Text Box (<kbd>T</kbd>) &amp; Hyperlinks:</strong> Click or drag on the canvas to place an editable text box, and double-click any existing box to edit it. Any <code>https://</code>, <code>http://</code>, or <code>www.</code> link you type is automatically underlined and highlighted—hold <kbd>Ctrl</kbd> (or <kbd>Cmd</kbd> on Mac) and click the link with any tool active to open it in a new tab. Exported PDFs keep those links clickable too.</li>
-          <li><strong>LaTeX Equations (<kbd>M</kbd>):</strong> Opens the resizable equation editor powered by MathJax with built-in syntax highlighting, <code>\command</code> autocomplete (<kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Tab</kbd>/<kbd>Enter</kbd>), and automatic bracket closing (<code>{}</code>, <code>()</code>, <code>[]</code> with selection wrapping, skip-over, and pair backspace). A searchable <strong>Ω Symbols</strong> side panel (Greek letters, calculus, operators, sets, and arrows) opens beside the editor by default—click any symbol to insert its LaTeX code at the cursor, or collapse it anytime using the header button. Drag the top header bar to move the window, drag the bottom-right corner to resize, click the checkmark (✓) to render, and double-click any placed equation to edit it.</li>
-          <li><strong>Images:</strong> Click the Image button in the top bar to pick a file from your PC, or simply paste directly from your clipboard with <kbd>Ctrl</kbd>+<kbd>V</kbd>.</li>
-          <li><strong>Insert Graph &amp; Quick Graph from LaTeX:</strong> Click the Graph tool on the geometry toolbar to plot multiple functions, equations, and point lists in a movable floating window. Fraction and math expression coordinates such as <code>(7/17, 18/17)</code> work cleanly in point rows. Every graph comes equipped with full geometry snapping—grid lines, axes, corners, origin, intersections, equation curves, plotted points, and connecting lines—all controlled by the generic <strong>Snapping Options</strong>. Select any graph to use the <strong>Snap On / Snap Locked</strong> button (also available as a <strong>Snap</strong> checkbox inside the Graph editor) when you want to lock snapping and move or resize the graph like a plain image. You can also <strong>right-click</strong> one or more selected LaTeX equations (including domain intervals like <code>[a, b)</code> with filled/hollow endpoints), point lists, or calculator tables to insert an auto-fitted graph directly. Double-click any placed graph with the Select tool to edit it anytime.</li>
-        </ul>
-      </section>
-
-      <!-- 8. SCIENTIFIC CALCULATOR -->
-      <section id="calculator">
-        <h2>8. Scientific Calculator</h2>
-        <p>The GOAT Note now includes a built-in floating scientific calculator right inside the workspace, so you can crunch numbers and equations without leaving your notes. It uses a familiar handheld layout and is fully operable from its own keypad, including its menu and setup screens.</p>
-      </section>
-
-      <!-- 9. FILES, FOLDERS & SAVING -->
-      <section id="files-sync">
-        <h2>9. Files, Folders &amp; Saving</h2>
-        <p>Toggle the left Explorer sidebar with the sidebar button or <kbd>B</kbd>.</p>
-        <ul>
-          <li><strong>Local Folder Sync (Chrome / Edge Desktop):</strong> Connect a folder on your PC to save and organize real folders and <code>.goatnote</code> files directly on your drive. Use the folder toolbar to create subfolders, refresh the tree, or open Folder Settings.</li>
-          <li><strong>File Compatibility:</strong> Notes save as <code>.goatnote</code> files. Legacy <code>.inknote</code> and <code>.json</code> files are automatically recognized when opening or importing.</li>
-          <li><strong>Renaming &amp; Deleting:</strong> Click the pencil icon (<code>✎</code>) to rename or <code>✕</code> to delete any note, folder, or file—both in <strong>Browser Storage</strong> (where buttons stay visible on phones/tablets) and in connected PC folders. Omitting the extension when renaming a file automatically keeps the original extension.</li>
-          <li><strong>Bottom-Left Import &amp; Export (Browser Storage):</strong> When no local PC folder is connected, clearly visible <strong>Import</strong> and <strong>Export</strong> buttons sit at the bottom-left of the Explorer sidebar along with an IndexedDB backup reminder. Once you connect a PC folder on desktop, that footer hides automatically.</li>
-          <li><strong>Open PDF (Instant-Open):</strong> Click <strong>Open PDF</strong> in the sidebar to import any multi-page PDF. The first few pages open right away while the rest load smoothly in the background, prioritizing the pages you're currently viewing.</li>
-          <li><strong>PDF Reading History &amp; Page Jump:</strong> The app remembers where you left off in each PDF and returns you there when you reopen it. In Page Mode, a floating page navigation pill in the bottom-right corner lets you jump to any page or tap <strong>↑</strong> to go straight back to Page 1.</li>
-          <li><strong>Close PDF (×):</strong> Use the red-highlighted <strong>×</strong> button to cleanly close the active PDF from view. Deleting the currently open file also clears it from the workspace immediately.</li>
-          <li><strong>Export PDF:</strong> Click the blue Export icon in the top-right corner to export your note as a clean PDF.</li>
-          <li><strong>Quiet Auto-Save:</strong> Edits automatically save after a short pause (about 4 seconds of idle time), and any pending changes are automatically flushed when you hide or close the tab.</li>
-        </ul>
-      </section>
-
-      <!-- 9. THEMES & DISPLAY OPTIONS -->
-      <section id="themes-settings">
-        <h2>10. Themes &amp; Display Options</h2>
-        <p>Click the palette icon in the top-right bar to switch between six built-in themes:</p>
-        <div class="theme-swatches">
-          <div class="swatch"><span class="swatch-dot" style="background:#0b0d11;border-color:#38bdf8;"></span>Midnight Dark</div>
-          <div class="swatch"><span class="swatch-dot" style="background:#000000;border-color:#60a5fa;"></span>Obsidian AMOLED</div>
-          <div class="swatch"><span class="swatch-dot" style="background:#1b2028;border-color:#88c0d0;"></span>Nordic Slate</div>
-          <div class="swatch"><span class="swatch-dot" style="background:#1e1c1a;border-color:#f59e0b;"></span>Warm Charcoal</div>
-          <div class="swatch"><span class="swatch-dot" style="background:#f8fafc;border-color:#2563eb;"></span>Clean Light</div>
-          <div class="swatch"><span class="swatch-dot" style="background:#071a33;border-color:#5ce1e6;"></span>Naval Blueprint</div>
-        </div>
-      </section>
-
-      <!-- 10. KEYBOARD SHORTCUTS -->
+      <!-- 9. KEYBOARD SHORTCUTS -->
       <section id="shortcuts">
-        <h2>11. Keyboard Shortcuts</h2>
+        <h2>Keyboard Shortcuts</h2>
         <table>
-          <thead>
-            <tr><th>Shortcut</th><th>Action</th></tr>
-          </thead>
+          <thead><tr><th>Shortcut</th><th>Action</th></tr></thead>
           <tbody>
-            <tr><td><kbd>Numpad 1</kbd>–<kbd>9</kbd> / <kbd>0</kbd></td><td>Switch to Pen 1–9 / Pen 10</td></tr>
-            <tr><td><kbd>V</kbd></td><td>Select / Box Select tool</td></tr>
-            <tr><td><kbd>H</kbd> or <kbd>Space</kbd> + Drag</td><td>Pan canvas</td></tr>
-            <tr><td><kbd>E</kbd></td><td>Eraser tool</td></tr>
-            <tr><td><kbd>G</kbd></td><td>Paint Bucket</td></tr>
-            <tr><td><kbd>T</kbd></td><td>Add Text Box</td></tr>
-            <tr><td><kbd>M</kbd></td><td>Add LaTeX Equation</td></tr>
-            <tr><td><kbd>B</kbd></td><td>Toggle Notes Explorer Sidebar</td></tr>
-            <tr><td><kbd>Alt</kbd> + Drag (with Pen / Highlighter)</td><td>Resize active pen width on canvas</td></tr>
-            <tr><td><kbd>Alt</kbd> + Drag (with Select)</td><td>Duplicate and move selected objects</td></tr>
-            <tr><td><kbd>Shift</kbd> (with shapes/lines)</td><td>Snap angle to 15° or lock Square/Circle/Equilateral</td></tr>
-            <tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd></td><td>Undo / Redo</td></tr>
-            <tr><td><kbd>Ctrl</kbd> + <kbd>V</kbd></td><td>Paste image from clipboard</td></tr>
-            <tr><td><kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + Click (on link)</td><td>Open a hyperlinked URL in a text box (works with any tool)</td></tr>
-            <tr><td><kbd>Ctrl</kbd> + Scroll</td><td>Zoom in / out</td></tr>
-            <tr><td><kbd>Delete</kbd> / <kbd>Backspace</kbd></td><td>Delete selected objects</td></tr>
-            <tr><td><kbd>Enter</kbd> / Double-click / Right-click (Spline)</td><td>Finish active spline curve (<kbd>Backspace</kbd> removes last point)</td></tr>
-            <tr><td><kbd>Tab</kbd> / <kbd>Enter</kbd> (LaTeX suggestions)</td><td>Accept highlighted LaTeX command suggestion</td></tr>
+            <tr><td><span class="kbd">V</span></td><td>Select / Box Select tool</td></tr>
+            <tr><td><span class="kbd">H</span> or <span class="kbd">Space</span> + Drag</td><td>Pan canvas</td></tr>
+            <tr><td><span class="kbd">E</span></td><td>Eraser tool</td></tr>
+            <tr><td><span class="kbd">G</span></td><td>Paint Bucket fill</td></tr>
+            <tr><td><span class="kbd">Ctrl</span> / <span class="kbd">Cmd</span> + <span class="kbd">Z</span></td><td>Undo</td></tr>
+            <tr><td><span class="kbd">Ctrl</span> / <span class="kbd">Cmd</span> + <span class="kbd">Shift</span> + <span class="kbd">Z</span></td><td>Redo</td></tr>
+            <tr><td><span class="kbd">Ctrl</span> / <span class="kbd">Cmd</span> + <span class="kbd">C</span> / <span class="kbd">V</span></td><td>Copy / Paste selection or clipboard image</td></tr>
+            <tr><td><span class="kbd">Ctrl</span> / <span class="kbd">Cmd</span> + <span class="kbd">Enter</span></td><td>Finish editing Text Box</td></tr>
+            <tr><td><span class="kbd">Shift</span> + Drag</td><td>Constrain shape ratio, 15° angle snap, or add to selection</td></tr>
+            <tr><td><span class="kbd">Delete</span> / <span class="kbd">Backspace</span></td><td>Delete selected objects</td></tr>
           </tbody>
         </table>
       </section>
-
-      <!-- 11. UPDATES & TROUBLESHOOTING -->
-      <section id="updates-troubleshooting">
-        <h2>12. Updates &amp; Troubleshooting</h2>
-        <div class="callout callout-tip">
-          <p><strong>Tip: Seeing an older version?</strong></p>
-          <p>If a new update was just released and your browser still shows the old version badge, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> (or <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> on Mac) to hard-refresh the page.</p>
-        </div>
-        <ul>
-          <li><strong>Local folder won't open or save:</strong> Make sure you are using a desktop Chromium browser (Chrome or Edge). Firefox, Safari, and most mobile browsers don't support direct folder editing.</li>
-          <li><strong>Stylus or tablet feels unresponsive:</strong> Toggle <strong>Palm Rejection</strong> in the top-right bar if touch input is interfering with your pen.</li>
-          <li><strong>Update pop-up doesn't appear offline:</strong> That's normal—the app checks GitHub for new <code>index.html</code> updates only when you have internet access, and works completely fine offline using your cached version label.</li>
-          <li><strong>Report a bug or suggest a feature:</strong> Open an issue on <a href="https://github.com/rajinmd25/GOAT-Note/issues" target="_blank" rel="noopener" style="color:var(--accent);">GitHub Issues</a>.</li>
-        </ul>
-      </section>
-
-      <footer>
-        The GOAT Note — Created &amp; maintained by <a href="https://github.com/rajinmd25" target="_blank" rel="noopener">@rajinmd25</a> ·
-        <a href="./index.html">Open App</a> ·
-        <a href="https://github.com/rajinmd25/GOAT-Note" target="_blank" rel="noopener">Repository</a>
-      </footer>
     </main>
   </div>
 
+  <script>
+    (function() {
+      const inp = document.getElementById('manualSearch');
+      if (!inp) return;
+      const cards = Array.from(document.querySelectorAll('.tool-card'));
+      const sections = Array.from(document.querySelectorAll('main section'));
+      inp.addEventListener('input', () => {
+        const q = inp.value.trim().toLowerCase();
+        if (!q) {
+          cards.forEach(c => c.classList.remove('hidden-by-search'));
+          sections.forEach(s => s.classList.remove('hidden-by-search'));
+          return;
+        }
+        cards.forEach(c => {
+          const hit = c.textContent.toLowerCase().includes(q);
+          c.classList.toggle('hidden-by-search', !hit);
+        });
+        sections.forEach(s => {
+          if (s.id === 'tool-symbols') {
+            const anyCard = s.querySelector('.tool-card:not(.hidden-by-search)');
+            s.classList.toggle('hidden-by-search', !anyCard);
+          } else {
+            const hit = s.textContent.toLowerCase().includes(q);
+            s.classList.toggle('hidden-by-search', !hit);
+          }
+        });
+      });
+    })();
+  </script>
 </body>
 </html>

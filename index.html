@@ -914,6 +914,8 @@
       position: absolute;
       bottom: calc(100% + 8px);
       left: 0;
+      max-width: calc(100vw - 16px);
+      box-sizing: border-box;
       background: var(--bg-panel);
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
@@ -4724,6 +4726,12 @@
       </select>
       <input id="textSizeInput" type="number" min="10" max="96" value="20" style="width:54px;" title="Font Size (px)" />
       <input id="textColorInput" type="color" value="#f1f5f9" style="width:28px;height:26px;" title="Text Color" />
+      <div style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--text-secondary);padding-left:4px;border-left:1px solid var(--border-subtle,rgba(255,255,255,0.12));" title="Background Fill & Opacity">
+        <span>BG</span>
+        <input id="textBgColorInput" type="color" value="#0f172a" style="width:24px;height:24px;" title="Background Color" />
+        <input id="textBgOpacityInput" type="range" min="0" max="100" step="5" value="0" style="width:52px;" title="Background Opacity" />
+        <span id="textBgOpacityVal" style="min-width:28px;font-size:10.5px;">Off</span>
+      </div>
       <button id="btnTextDone" class="btn btn-primary" style="height:26px;padding:0 9px;font-size:12px;margin-left:auto;">Done</button>
     </div>
     <textarea id="textEditorInput" placeholder="Type text here…"></textarea>
@@ -5040,6 +5048,12 @@
       <span style="font-size:11px;font-weight:600;color:var(--text-secondary);">LaTeX</span>
       <input id="latexSizeInput" type="number" min="14" max="72" value="24" style="width:52px;" title="Equation Size" />
       <input id="latexColorInput" type="color" value="#f1f5f9" style="width:28px;height:26px;" title="Equation Color" />
+      <div style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--text-secondary);padding-left:4px;border-left:1px solid var(--border-subtle,rgba(255,255,255,0.12));" title="Background Fill & Opacity">
+        <span>BG</span>
+        <input id="latexBgColorInput" type="color" value="#0f172a" style="width:24px;height:24px;" title="Background Color" />
+        <input id="latexBgOpacityInput" type="range" min="0" max="100" step="5" value="0" style="width:52px;" title="Background Opacity" />
+        <span id="latexBgOpacityVal" style="min-width:28px;font-size:10.5px;">Off</span>
+      </div>
       <button id="btnLatexSymbolsToggle" type="button" class="btn active" style="height:24px;padding:0 7px;font-size:11px;font-weight:600;gap:3px;display:inline-flex;align-items:center;" title="Toggle Math Symbols Panel" aria-expanded="true">
         <span style="font-size:12px;line-height:1;">Ω</span><span>Symbols</span>
       </button>
@@ -5224,6 +5238,12 @@
       <input id="selOpacityInput" type="range" min="10" max="100" step="5" value="45" style="width:68px;" />
       <span id="selOpacityVal" style="min-width:30px;">45%</span>
     </label>
+    <div id="selBgWrap" style="display:none;align-items:center;gap:4px;font-size:12px;color:var(--text-secondary);">
+      <span>BG</span>
+      <input id="selBgColorInput" type="color" value="#0f172a" style="width:24px;height:24px;" title="Background Color" />
+      <input id="selBgOpacityInput" type="range" min="0" max="100" step="5" value="0" style="width:58px;" title="Background Opacity" />
+      <span id="selBgOpacityVal" style="min-width:30px;font-size:11px;">Off</span>
+    </div>
     <div id="selDashWrap" style="display:none;align-items:center;gap:5px;font-size:12px;color:var(--text-secondary);">
       <button id="btnSelDashToggle" type="button" class="btn" style="height:26px;padding:0 8px;font-size:11.5px;font-weight:600;" title="Toggle between Solid and Dashed">Solid</button>
       <div id="selDashSliders" style="display:none;align-items:center;gap:5px;">
@@ -5243,10 +5263,6 @@
       <button id="btnSelRotCCW" type="button" class="btn btn-icon" style="height:26px;width:26px;font-size:13px;" title="Rotate -15° (CCW)">⟲</button>
       <button id="btnSelRotCW" type="button" class="btn btn-icon" style="height:26px;width:26px;font-size:13px;" title="Rotate +15° (CW)">⟳</button>
     </div>
-    <button id="btnSelGraphSnapLock" type="button" class="btn" style="display:none;height:26px;padding:0 8px;font-size:11.5px;font-weight:600;align-items:center;gap:4px;" title="Toggle Geometry Snapping on this graph (Lock to move/use as a plain image)">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"/></svg>
-      <span>Snap On</span>
-    </button>
     <button id="btnSelDelete" class="btn btn-danger" style="height:28px;padding:0 8px;font-size:12px;">Delete</button>
   </div>
 
@@ -5449,26 +5465,24 @@
         </div>
         <div id="graphRowsList" class="graph-rows-list"></div>
 
+        <div id="graphScaleNoteRow" style="display:flex;flex-direction:column;gap:4px;padding:6px 8px;border-radius:6px;border:1px solid rgba(248,113,113,0.32);background:rgba(248,113,113,0.06);">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span style="font-size:11px;font-weight:600;color:var(--text-secondary);">Scale Note</span>
+            <span id="graphScaleAutoHint" style="font-size:10.5px;color:var(--text-muted);"></span>
+          </div>
+          <input id="graphScaleNote" class="input-text" type="text" placeholder="e.g. X=1:2, Y=2:1  (small sq : unit)" style="height:26px;font-size:11.5px;padding:0 7px;" />
+        </div>
         <div class="graph-global-bar">
           <label class="graph-inline-opt">
-            <span>Style</span>
+            <span>Theme</span>
             <select id="graphBgSelect" class="input-text" style="height:28px;padding:0 7px;font-size:11.5px;">
-              <option value="dark">Dark Card</option>
-              <option value="light">Light Card</option>
-              <option value="transparent">Transparent</option>
+              <option value="paper">Dark</option>
+              <option value="paper-light">Light</option>
             </select>
           </label>
           <label class="graph-inline-opt" style="cursor:pointer;">
             <input id="graphConnectPoints" type="checkbox" checked />
             <span>Connect points</span>
-          </label>
-          <label class="graph-inline-opt" style="cursor:pointer;">
-            <input id="graphShowGrid" type="checkbox" checked />
-            <span>Grid &amp; Numbers</span>
-          </label>
-          <label class="graph-inline-opt" style="cursor:pointer;" title="Allow geometry tools, ruler, compass, and spline to snap to this graph">
-            <input id="graphSnapEnabled" type="checkbox" checked />
-            <span>Snap</span>
           </label>
         </div>
       </div>
@@ -6315,8 +6329,11 @@
         selSizeWrap: document.getElementById('selSizeWrap'),
         selSizeInput: document.getElementById('selSizeInput'),
         selFontSelect: document.getElementById('selFontSelect'),
+        selBgWrap: document.getElementById('selBgWrap'),
+        selBgColorInput: document.getElementById('selBgColorInput'),
+        selBgOpacityInput: document.getElementById('selBgOpacityInput'),
+        selBgOpacityVal: document.getElementById('selBgOpacityVal'),
         btnSelDelete: document.getElementById('btnSelDelete'),
-        btnSelGraphSnapLock: document.getElementById('btnSelGraphSnapLock'),
         btnSelRotCCW: document.getElementById('btnSelRotCCW'),
         btnSelRotCW: document.getElementById('btnSelRotCW'),
         toolPan: document.getElementById('toolPan'),
@@ -6428,7 +6445,9 @@
         graphBgSelect: document.getElementById('graphBgSelect'),
         graphConnectPoints: document.getElementById('graphConnectPoints'),
         graphShowGrid: document.getElementById('graphShowGrid'),
-        graphSnapEnabled: document.getElementById('graphSnapEnabled'),
+        graphScaleNoteRow: document.getElementById('graphScaleNoteRow'),
+        graphScaleNote: document.getElementById('graphScaleNote'),
+        graphScaleAutoHint: document.getElementById('graphScaleAutoHint'),
         graphPreviewCanvas: document.getElementById('graphPreviewCanvas'),
         graphErrorMsg: document.getElementById('graphErrorMsg'),
         canvasContextMenu: document.getElementById('canvasContextMenu'),
@@ -6450,11 +6469,17 @@
         textFontSelect: document.getElementById('textFontSelect'),
         textSizeInput: document.getElementById('textSizeInput'),
         textColorInput: document.getElementById('textColorInput'),
+        textBgColorInput: document.getElementById('textBgColorInput'),
+        textBgOpacityInput: document.getElementById('textBgOpacityInput'),
+        textBgOpacityVal: document.getElementById('textBgOpacityVal'),
         textEditorInput: document.getElementById('textEditorInput'),
         btnTextDone: document.getElementById('btnTextDone'),
         latexEditorBox: document.getElementById('latexEditorBox'),
         latexSizeInput: document.getElementById('latexSizeInput'),
         latexColorInput: document.getElementById('latexColorInput'),
+        latexBgColorInput: document.getElementById('latexBgColorInput'),
+        latexBgOpacityInput: document.getElementById('latexBgOpacityInput'),
+        latexBgOpacityVal: document.getElementById('latexBgOpacityVal'),
         latexEditorInput: document.getElementById('latexEditorInput'),
         btnLatexTick: document.getElementById('btnLatexTick'),
         btnLatexCancel: document.getElementById('btnLatexCancel'),
@@ -7903,6 +7928,15 @@
             { idx: 'arrow-end', x: arrowInfo.x1, y: arrowInfo.y1, mode: 'arrow-end', arrowMode: arrowInfo.mode }
           ];
         }
+        if (st.isSpline && Array.isArray(st.splineControlPoints) && st.splineControlPoints.length >= 2) {
+          return st.splineControlPoints.map((cp, i) => ({
+            idx: i,
+            x: cp.x,
+            y: cp.y,
+            mode: 'spline-pt',
+            closed: false
+          }));
+        }
         const isClosed = pts.length >= 4 && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) < 4;
         const curved = isCurvedGeoStroke(st);
         if (curved) {
@@ -7946,6 +7980,24 @@
       function getSelectionBounds(page) {
         const objs = getSelectedObjects(page);
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        const expandRotatedRect = (x, y, w, h, rot) => {
+          if (!rot) {
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            maxX = Math.max(maxX, x + w);
+            maxY = Math.max(maxY, y + h);
+            return;
+          }
+          const cx = x + w / 2, cy = y + h / 2;
+          const cos = Math.cos(rot), sin = Math.sin(rot);
+          const hw = w / 2, hh = h / 2;
+          const ex = Math.abs(hw * cos) + Math.abs(hh * sin);
+          const ey = Math.abs(hw * sin) + Math.abs(hh * cos);
+          minX = Math.min(minX, cx - ex);
+          minY = Math.min(minY, cy - ey);
+          maxX = Math.max(maxX, cx + ex);
+          maxY = Math.max(maxY, cy + ey);
+        };
         for (const st of objs.strokes) {
           for (const pt of st.points) {
             const r = st.width * 0.6;
@@ -7958,28 +8010,16 @@
         for (const t of objs.texts) {
           const tw = t.w || t._w || 60;
           const th = t.h || t._h || t.fontSize * 1.3;
-          minX = Math.min(minX, t.x);
-          minY = Math.min(minY, t.y);
-          maxX = Math.max(maxX, t.x + tw);
-          maxY = Math.max(maxY, t.y + th);
+          expandRotatedRect(t.x, t.y, tw, th, t.rotation || 0);
         }
         for (const eq of objs.equations) {
-          minX = Math.min(minX, eq.x);
-          minY = Math.min(minY, eq.y);
-          maxX = Math.max(maxX, eq.x + eq.w);
-          maxY = Math.max(maxY, eq.y + eq.h);
+          expandRotatedRect(eq.x, eq.y, eq.w, eq.h, eq.rotation || 0);
         }
         for (const im of objs.images) {
-          minX = Math.min(minX, im.x);
-          minY = Math.min(minY, im.y);
-          maxX = Math.max(maxX, im.x + im.w);
-          maxY = Math.max(maxY, im.y + im.h);
+          expandRotatedRect(im.x, im.y, im.w, im.h, im.rotation || 0);
         }
         for (const fl of objs.fills) {
-          minX = Math.min(minX, fl.x);
-          minY = Math.min(minY, fl.y);
-          maxX = Math.max(maxX, fl.x + fl.w);
-          maxY = Math.max(maxY, fl.y + fl.h);
+          expandRotatedRect(fl.x, fl.y, fl.w, fl.h, fl.rotation || 0);
         }
         for (const d of (objs.dims || [])) {
           const b = getDimBBox(d);
@@ -8086,6 +8126,18 @@
           el.selOpacityWrap.style.display = 'none';
         }
 
+        if (el.selBgWrap) {
+          const hasTextOrEq = objs.texts.length > 0 || objs.equations.length > 0;
+          el.selBgWrap.style.display = hasTextOrEq ? 'flex' : 'none';
+          if (hasTextOrEq) {
+            const bgObj = objs.texts[0] || objs.equations[0];
+            const bgPct = bgObj.bgColor ? Math.round((bgObj.bgOpacity ?? 0) * 100) : 0;
+            if (el.selBgColorInput) el.selBgColorInput.value = bgObj.bgColor || '#0f172a';
+            if (el.selBgOpacityInput) el.selBgOpacityInput.value = bgPct;
+            if (el.selBgOpacityVal) el.selBgOpacityVal.textContent = bgPct > 0 ? bgPct + '%' : 'Off';
+          }
+        }
+
         if (el.selDashWrap) {
           const hasStrokes = objs.strokes.length > 0;
           el.selDashWrap.style.display = hasStrokes ? 'flex' : 'none';
@@ -8130,28 +8182,13 @@
         if (el.selSizeInput) el.selSizeInput.disabled = lsBar.allLocked;
         if (el.selFontSelect) el.selFontSelect.disabled = lsBar.allLocked;
         if (el.selOpacityInput) el.selOpacityInput.disabled = lsBar.allLocked;
+        if (el.selBgColorInput) el.selBgColorInput.disabled = lsBar.allLocked;
+        if (el.selBgOpacityInput) el.selBgOpacityInput.disabled = lsBar.allLocked;
         if (el.btnSelDashToggle) el.btnSelDashToggle.disabled = lsBar.allLocked;
         if (el.selDashLenInput) el.selDashLenInput.disabled = lsBar.allLocked;
         if (el.selDashGapInput) el.selDashGapInput.disabled = lsBar.allLocked;
         if (el.btnSelRotCCW) el.btnSelRotCCW.disabled = lsBar.allLocked;
         if (el.btnSelRotCW) el.btnSelRotCW.disabled = lsBar.allLocked;
-        if (el.btnSelGraphSnapLock) {
-          const selGraphs = (objs.images || []).filter(im => im.graphData);
-          if (selGraphs.length > 0) {
-            const allSnapLocked = selGraphs.every(im => im.graphData.snapLocked === true);
-            el.btnSelGraphSnapLock.style.display = 'inline-flex';
-            el.btnSelGraphSnapLock.disabled = lsBar.allLocked;
-            el.btnSelGraphSnapLock.style.color = allSnapLocked ? '#f59e0b' : '#38bdf8';
-            el.btnSelGraphSnapLock.style.borderColor = allSnapLocked ? '#f59e0b' : 'rgba(56,189,248,0.45)';
-            const lbl = el.btnSelGraphSnapLock.querySelector('span');
-            if (lbl) lbl.textContent = allSnapLocked ? 'Snap Locked' : 'Snap On';
-            el.btnSelGraphSnapLock.title = allSnapLocked
-              ? 'Graph snap is LOCKED (acts like an image). Click to unlock geometry snapping.'
-              : 'Graph snapping is ON. Click to lock snapping (move/use like an image).';
-          } else {
-            el.btnSelGraphSnapLock.style.display = 'none';
-          }
-        }
         if (el.btnSelDelete) el.btnSelDelete.disabled = lsBar.allLocked;
         el.selectionBar.classList.add('open');
         positionSelectionBar();
@@ -8323,29 +8360,6 @@
       el.btnSelRotCW.addEventListener('click', () => rotateSelectionBy(Math.PI / 12));
 
       el.btnSelDelete.addEventListener('click', deleteCurrentSelection);
-      if (el.btnSelGraphSnapLock) {
-        el.btnSelGraphSnapLock.addEventListener('click', () => {
-          const note = getActiveNote();
-          if (!note || !state.selection || state.selection.items.length === 0) return;
-          const page = note.pages[state.selection.pageIdx];
-          if (!page) return;
-          const objs = getSelectedObjects(page);
-          const selGraphs = (objs.images || []).filter(im => im.graphData);
-          if (selGraphs.length === 0) return;
-          const allSnapLocked = selGraphs.every(im => im.graphData.snapLocked === true);
-          const nextLocked = !allSnapLocked;
-          pushUndoSnapshot();
-          for (const g of selGraphs) {
-            g.graphData.snapLocked = nextLocked;
-          }
-          geoSnapCache = null;
-          state.geoSnapPoint = null;
-          updateSelectionBar();
-          scheduleSave();
-          renderSinglePage(state.selection.pageIdx);
-          showToast(nextLocked ? 'Graph snap locked — acts like an image' : 'Graph snapping enabled');
-        });
-      }
 
       // =====================================================================
       // 7B. CLIPBOARD (CUT / COPY / PASTE / DUPLICATE) & CONTEXT MENU
@@ -9553,31 +9567,230 @@
         return migrated;
       }
 
-      function renderGraphToCanvas(canvas, cfg) {
+      // Shared exact plot-box & constant-square grid geometry for Graph Paper mode
+
+      // Parse "X=1:2, Y=2:1" -> { x: { sq, unit }, y: { sq, unit } }
+      // Meaning: first number = smallest squares, second number = units
+      function parsePaperScaleNotation(raw) {
+        const s = String(raw || '').trim();
+        if (!s) return null;
+        const out = { x: null, y: null };
+        const rx = /([xy])\s*=\s*(\d*\.?\d+)\s*:\s*(\d*\.?\d+)/gi;
+        let m;
+        while ((m = rx.exec(s)) !== null) {
+          const axis = m[1].toLowerCase();
+          const sq = parseFloat(m[2]);
+          const unit = parseFloat(m[3]);
+          if (isFinite(sq) && sq > 0 && isFinite(unit) && unit > 0) {
+            out[axis] = { sq, unit };
+          }
+        }
+        return (out.x || out.y) ? out : null;
+      }
+
+      function gcdInt(a, b) {
+        a = Math.abs(Math.round(a));
+        b = Math.abs(Math.round(b));
+        while (b !== 0) { const t = a % b; a = b; b = t; }
+        return a || 1;
+      }
+
+      // Snap units-per-small-square to the nearest clean reduced integer ratio "sq:unit" (e.g. 5:2, 5:3, 2:1, 1:2)
+      function formatRatioFromUnitPerSq(uPerSq) {
+        if (!isFinite(uPerSq) || uPerSq <= 0) return '1:1';
+        // Very small scales: express as integer squares per 1 unit
+        if (uPerSq < 0.04) {
+          const sq = Math.max(1, Math.round(1 / uPerSq));
+          return `${sq}:1`;
+        }
+        // Large scales: express as 1 square per integer units
+        if (uPerSq >= 20) {
+          return `1:${Math.max(1, Math.round(uPerSq))}`;
+        }
+        const dens = [1, 2, 5, 3, 4, 10, 20];
+        let bestSq = 1, bestUnit = 1, bestScore = Infinity;
+        for (const d of dens) {
+          const num = Math.max(1, Math.round(uPerSq * d));
+          const val = num / d;
+          const relErr = Math.abs(val - uPerSq) / uPerSq;
+          // Prefer simpler denominators slightly (1, 2, 5 over 10, 20) when error is close
+          const complexityPenalty = d <= 2 ? 0 : (d === 5 ? 0.008 : (d <= 4 ? 0.015 : (d === 10 ? 0.025 : 0.05)));
+          const score = relErr + complexityPenalty;
+          if (score < bestScore) {
+            bestScore = score;
+            const g = gcdInt(d, num);
+            bestSq = d / g;
+            bestUnit = num / g;
+          }
+        }
+        return `${bestSq}:${bestUnit}`;
+      }
+
+      function getGraphOriginCanvasPos(im) {
+        if (!im || !im.graphData) return null;
+        const gd = im.graphData;
+        const xMin = Number(gd.xMin), xMax = Number(gd.xMax);
+        const yMin = Number(gd.yMin), yMax = Number(gd.yMax);
+        if (!isFinite(xMin) || !isFinite(xMax) || !isFinite(yMin) || !isFinite(yMax) || xMax <= xMin || yMax <= yMin) return null;
+        const pm = getGraphPaperMetrics(im.w, im.h, im.x, im.y, gd);
+        const hasX = yMin <= 0 && yMax >= 0;
+        const hasY = xMin <= 0 && xMax >= 0;
+        const ox = pm.plotL + ((0 - xMin) / (xMax - xMin)) * pm.plotW;
+        const oy = pm.plotT + ((yMax - 0) / (yMax - yMin)) * pm.plotH;
+        return { ox, oy, pm, hasX, hasY, inBounds: hasX && hasY };
+      }
+
+      function getGraphScaleBoxCanvasRect(im, ctxOpt = null) {
+        if (!im || !im.graphData) return null;
+        const gd = im.graphData;
+        const xMin = Number(gd.xMin), xMax = Number(gd.xMax);
+        const yMin = Number(gd.yMin), yMax = Number(gd.yMax);
+        if (!isFinite(xMin) || !isFinite(xMax) || !isFinite(yMin) || !isFinite(yMax) || xMax <= xMin || yMax <= yMin) return null;
+        const pm = getGraphPaperMetrics(im.w, im.h, im.x, im.y, gd);
+        const autoUpx = (xMax - xMin) / pm.minorCols;
+        const autoUpy = (yMax - yMin) / pm.minorRows;
+        const text = (gd.scaleNote || '').trim() || `X=${formatRatioFromUnitPerSq(autoUpx)}, Y=${formatRatioFromUnitPerSq(autoUpy)}`;
+        const fontPx = Math.max(11, Math.round(pm.cell * 1.15));
+        let tw = text.length * fontPx * 0.62;
+        if (ctxOpt) {
+          ctxOpt.save();
+          ctxOpt.font = `700 ${fontPx}px sans-serif`;
+          tw = ctxOpt.measureText(text).width;
+          ctxOpt.restore();
+        }
+        const bw = tw + 14;
+        const bh = fontPx + 9;
+        const bx = pm.plotL + pm.plotW - bw - 6;
+        const by = pm.plotT + pm.plotH - bh - 6;
+        return { bx, by, bw, bh, text, fontPx, pm };
+      }
+
+      function openInlineGraphScaleEditor(pageIdx, im, clientX, clientY) {
+        const prev = document.getElementById('inlineGraphScalePop');
+        if (prev) prev.remove();
+        if (!im || !im.graphData || im.locked || im.graphData.editLocked) return;
+        const gd = im.graphData;
+        const info = getGraphScaleBoxCanvasRect(im);
+        const curText = info ? info.text : (gd.scaleNote || 'X=1:1, Y=1:1');
+
+        const pop = document.createElement('div');
+        pop.id = 'inlineGraphScalePop';
+        pop.style.cssText = 'position:fixed;z-index:99999;display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;background:#0f172a;border:1px solid #38bdf8;box-shadow:0 8px 24px rgba(0,0,0,0.45);';
+        const left = Math.max(8, Math.min(window.innerWidth - 250, clientX - 180));
+        const top = Math.max(8, Math.min(window.innerHeight - 54, clientY - 46));
+        pop.style.left = left + 'px';
+        pop.style.top = top + 'px';
+
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.value = curText;
+        inp.placeholder = 'X=1:2, Y=2:1';
+        inp.style.cssText = 'width:160px;height:26px;padding:0 7px;border-radius:5px;border:1px solid #475569;background:#1e293b;color:#f8fafc;font-size:12px;font-family:ui-monospace,monospace;outline:none;';
+
+        const okBtn = document.createElement('button');
+        okBtn.type = 'button';
+        okBtn.textContent = 'Set';
+        okBtn.style.cssText = 'height:26px;padding:0 10px;border-radius:5px;border:none;background:#0284c7;color:#fff;font-size:11.5px;font-weight:600;cursor:pointer;';
+
+        pop.appendChild(inp);
+        pop.appendChild(okBtn);
+        document.body.appendChild(pop);
+        setTimeout(() => {
+          try { inp.focus(); inp.select(); } catch (_) {}
+        }, 20);
+
+        let done = false;
+        let outsideHandler = null;
+        const cleanupOutside = () => {
+          if (outsideHandler) {
+            document.removeEventListener('pointerdown', outsideHandler, true);
+            outsideHandler = null;
+          }
+        };
+        const apply = () => {
+          if (done) return;
+          done = true;
+          cleanupOutside();
+          const raw = inp.value.trim();
+          pop.remove();
+          if (!raw) return;
+          const parsed = parsePaperScaleNotation(raw);
+          if (!parsed) {
+            showToast('Use format like X=1:2, Y=2:1');
+            return;
+          }
+          const uPerSqX = parsed.x ? (parsed.x.unit / parsed.x.sq) : null;
+          const uPerSqY = parsed.y ? (parsed.y.unit / parsed.y.sq) : null;
+          const pm = getGraphPaperMetrics(im.w, im.h, im.x, im.y, gd);
+          pushUndoSnapshot();
+          if (uPerSqX != null && isFinite(uPerSqX) && uPerSqX > 0) {
+            const xMin0 = Number(gd.xMin), xMax0 = Number(gd.xMax);
+            const curSpan = xMax0 - xMin0;
+            const fracOrigin = (0 - xMin0) / curSpan;
+            const newSpan = uPerSqX * pm.minorCols;
+            gd.xMin = -fracOrigin * newSpan;
+            gd.xMax = gd.xMin + newSpan;
+          }
+          if (uPerSqY != null && isFinite(uPerSqY) && uPerSqY > 0) {
+            const yMin0 = Number(gd.yMin), yMax0 = Number(gd.yMax);
+            const curSpan = yMax0 - yMin0;
+            const fracOrigin = (yMax0 - 0) / curSpan;
+            const newSpan = uPerSqY * pm.minorRows;
+            gd.yMax = fracOrigin * newSpan;
+            gd.yMin = gd.yMax - newSpan;
+          }
+          const ux = (Number(gd.xMax) - Number(gd.xMin)) / pm.minorCols;
+          const uy = (Number(gd.yMax) - Number(gd.yMin)) / pm.minorRows;
+          gd.scaleNote = `X=${formatRatioFromUnitPerSq(ux)}, Y=${formatRatioFromUnitPerSq(uy)}`;
+          geoSnapCache = null;
+          scheduleSave();
+          renderSinglePage(pageIdx);
+        };
+        const cancel = () => {
+          if (done) return;
+          done = true;
+          cleanupOutside();
+          pop.remove();
+        };
+
+        pop.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+        okBtn.addEventListener('click', (ev) => { ev.stopPropagation(); apply(); });
+        inp.addEventListener('keydown', (ev) => {
+          ev.stopPropagation();
+          if (ev.key === 'Enter') { ev.preventDefault(); apply(); }
+          else if (ev.key === 'Escape') { ev.preventDefault(); cancel(); }
+        });
+        setTimeout(() => {
+          if (done) return;
+          outsideHandler = (ev) => {
+            if (!pop.contains(ev.target)) apply();
+          };
+          document.addEventListener('pointerdown', outsideHandler, true);
+        }, 60);
+      }
+
+      function getGraphPaperMetrics(W, H, x0 = 0, y0 = 0, cfg = null) {
+        const minorCols = Math.max(6, Math.min(200, Math.round((cfg?.paperCols) || 40)));
+        const minorRows = Math.max(6, Math.min(200, Math.round((cfg?.paperRows) || 30)));
+        const cell = Math.min(W / minorCols, H / minorRows);
+        const plotW = cell * minorCols;
+        const plotH = cell * minorRows;
+        const plotL = x0 + (W - plotW) / 2;
+        const plotT = y0 + (H - plotH) / 2;
+        return { padL: plotL - x0, padT: plotT - y0, plotL, plotT, plotW, plotH, cell, minorCols, minorRows, majorEvery: 5 };
+      }
+
+      function renderGraphToCanvas(canvas, cfg, opts = null) {
         const W = canvas.width;
         const H = canvas.height;
         const ctx = canvas.getContext('2d');
-        ctx.clearRect(0, 0, W, H);
+        if (!opts || !opts.skipClear) ctx.clearRect(0, 0, W, H);
 
-        const bg = cfg.bgMode || 'dark';
-        const isLight = bg === 'light' || (bg === 'transparent' && state.theme === 'light');
-        if (bg === 'dark') {
-          ctx.fillStyle = '#0f172a';
-          ctx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
-          ctx.beginPath();
-          ctx.roundRect(0, 0, W, H, 12);
-          ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.stroke();
-        } else if (bg === 'light') {
-          ctx.fillStyle = '#ffffff';
-          ctx.strokeStyle = 'rgba(100, 116, 139, 0.35)';
-          ctx.beginPath();
-          ctx.roundRect(0, 0, W, H, 12);
-          ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.stroke();
-        }
+        const bg = cfg.bgMode || 'paper';
+        const isPaper = true;
+        const isLight = bg === 'paper-light' || bg === 'light';
+        ctx.fillStyle = isLight ? '#ffffff' : '#0f172a';
+        ctx.fillRect(0, 0, W, H);
 
         const xMin = parseFloat(cfg.xMin);
         const xMax = parseFloat(cfg.xMax);
@@ -9587,25 +9800,99 @@
           return 'Domain and Range must have Min < Max';
         }
 
-        const padL = Math.round(W * 0.085);
-        const padR = Math.round(W * 0.045);
-        const padT = Math.round(H * 0.06);
-        const padB = Math.round(H * 0.09);
-        const plotW = W - padL - padR;
-        const plotH = H - padT - padB;
+        const pm = isPaper ? getGraphPaperMetrics(W, H, 0, 0, cfg) : null;
+        const padL = isPaper ? pm.plotL : Math.round(W * 0.085);
+        const padR = isPaper ? (W - pm.plotL - pm.plotW) : Math.round(W * 0.045);
+        const padT = isPaper ? pm.plotT : Math.round(H * 0.06);
+        const padB = isPaper ? (H - pm.plotT - pm.plotH) : Math.round(H * 0.09);
+        const plotW = isPaper ? pm.plotW : (W - padL - padR);
+        const plotH = isPaper ? pm.plotH : (H - padT - padB);
 
         const toPxX = (x) => padL + ((x - xMin) / (xMax - xMin)) * plotW;
         const toPxY = (y) => padT + ((yMax - y) / (yMax - yMin)) * plotH;
 
         const gridColor = isLight ? 'rgba(15, 23, 42, 0.1)' : 'rgba(148, 163, 184, 0.14)';
-        const axisColor = isLight ? '#334155' : '#94a3b8';
-        const textColor = isLight ? '#475569' : '#94a3b8';
-        const fontPx = Math.max(10, Math.round(W * 0.026));
+        const axisColor = isPaper ? '#e2e8f0' : (isLight ? '#334155' : '#94a3b8');
+        const textColor = isLight ? '#475569' : '#cbd5e1';
+        const fontPx = Math.max(9.5, Math.round(W * 0.023));
 
-        // Grid & Tick labels
-        const stepX = niceGridStep(xMax - xMin, 8);
-        const stepY = niceGridStep(yMax - yMin, 6);
-        if (cfg.showGrid !== false) {
+        if (isPaper) {
+          // Dark constant-size square millimeter graph paper:
+          // - every 1 sq: thin slate line
+          // - every 5 sq: thicker same slate color
+          // - every 10 sq: thicker distinct accent color (coral red)
+          // - ZERO axis numbering (only X and Y labels)
+          ctx.save();
+          const { cell, minorCols, minorRows } = pm;
+
+          // Anchor 1/5/10-square grid phase to origin (0,0) so resizing any edge keeps lines & axes locked in place
+          const mod10 = (n) => ((n % 10) + 10) % 10;
+          const frozen = opts && opts.frozenGridOrigin;
+          const fixedPhase = !!(opts && opts.fixedGridPhase);
+          const originC = frozen ? frozen.c : (fixedPhase ? 0 : Math.round(((0 - xMin) / (xMax - xMin)) * minorCols));
+          const originR = frozen ? frozen.r : (fixedPhase ? 0 : Math.round(((yMax - 0) / (yMax - yMin)) * minorRows));
+
+          // 1-square minor lines (thin, slate — constant thickness tied to cell size)
+          ctx.strokeStyle = isLight ? 'rgba(71, 85, 105, 0.42)' : 'rgba(148, 163, 184, 0.22)';
+          ctx.lineWidth = Math.max(0.5, cell * 0.045);
+          ctx.beginPath();
+          for (let c = 0; c <= minorCols; c++) {
+            const m = mod10(c - originC);
+            if (m === 0 || m === 5) continue;
+            const px = padL + c * cell;
+            ctx.moveTo(px, padT);
+            ctx.lineTo(px, padT + plotH);
+          }
+          for (let r = 0; r <= minorRows; r++) {
+            const m = mod10(r - originR);
+            if (m === 0 || m === 5) continue;
+            const py = padT + r * cell;
+            ctx.moveTo(padL, py);
+            ctx.lineTo(padL + plotW, py);
+          }
+          ctx.stroke();
+
+          // 5-square mid-major lines (thicker, same slate family — constant thickness)
+          ctx.strokeStyle = isLight ? 'rgba(51, 65, 85, 0.68)' : 'rgba(148, 163, 184, 0.48)';
+          ctx.lineWidth = Math.max(0.85, cell * 0.08);
+          ctx.beginPath();
+          for (let c = 0; c <= minorCols; c++) {
+            if (mod10(c - originC) !== 5) continue;
+            const px = padL + c * cell;
+            ctx.moveTo(px, padT);
+            ctx.lineTo(px, padT + plotH);
+          }
+          for (let r = 0; r <= minorRows; r++) {
+            if (mod10(r - originR) !== 5) continue;
+            const py = padT + r * cell;
+            ctx.moveTo(padL, py);
+            ctx.lineTo(padL + plotW, py);
+          }
+          ctx.stroke();
+
+          // 10-square major lines (thicker, coral red — constant thickness)
+          ctx.strokeStyle = isLight ? 'rgba(220, 38, 38, 0.88)' : 'rgba(248, 113, 113, 0.78)';
+          ctx.lineWidth = Math.max(1.15, cell * 0.11);
+          ctx.beginPath();
+          for (let c = 0; c <= minorCols; c++) {
+            if (mod10(c - originC) !== 0) continue;
+            const px = padL + c * cell;
+            ctx.moveTo(px, padT);
+            ctx.lineTo(px, padT + plotH);
+          }
+          for (let r = 0; r <= minorRows; r++) {
+            if (mod10(r - originR) !== 0) continue;
+            const py = padT + r * cell;
+            ctx.moveTo(padL, py);
+            ctx.lineTo(padL + plotW, py);
+          }
+          ctx.stroke();
+
+          ctx.restore();
+        } else if (cfg.showGrid !== false) {
+          // Standard Grid & Tick labels
+          const stepX = niceGridStep(xMax - xMin, 8);
+          const stepY = niceGridStep(yMax - yMin, 6);
           ctx.save();
           ctx.strokeStyle = gridColor;
           ctx.lineWidth = Math.max(1, W * 0.002);
@@ -9638,24 +9925,155 @@
           ctx.restore();
         }
 
-        // X and Y Axes
+        // X and Y Axes + crisp X / Y axis labels (shown across ALL graph modes)
         ctx.save();
-        ctx.strokeStyle = axisColor;
-        ctx.lineWidth = Math.max(1.5, W * 0.003);
+        ctx.strokeStyle = isLight ? 'rgba(2, 132, 199, 0.92)' : 'rgba(56, 189, 248, 0.92)';
+        ctx.lineWidth = Math.max(1.8, pm.cell * 0.14);
         ctx.strokeRect(padL, padT, plotW, plotH);
-        if (yMin <= 0 && yMax >= 0) {
-          const ay = toPxY(0);
+
+        const labelFontPx = Math.max(13, Math.round(pm.cell * 1.5));
+        ctx.font = `700 ${labelFontPx}px Georgia, "Times New Roman", serif`;
+        ctx.fillStyle = isLight ? '#0f172a' : '#f8fafc';
+
+        const hasXAxisLine = yMin <= 0 && yMax >= 0;
+        const hasYAxisLine = xMin <= 0 && xMax >= 0;
+        const ayLabel = hasXAxisLine ? toPxY(0) : (padT + plotH);
+        const axLabel = hasYAxisLine ? toPxX(0) : padL;
+
+        ctx.strokeStyle = isLight ? '#0f172a' : '#f8fafc';
+        const whiteAxisLw = isPaper ? Math.max(1.6, pm.cell * 0.16) : Math.max(1.5, W * 0.003);
+        if (hasXAxisLine) {
+          ctx.lineWidth = whiteAxisLw;
           ctx.beginPath();
-          ctx.moveTo(padL, ay);
-          ctx.lineTo(padL + plotW, ay);
+          ctx.moveTo(padL, ayLabel);
+          ctx.lineTo(padL + plotW, ayLabel);
           ctx.stroke();
         }
-        if (xMin <= 0 && xMax >= 0) {
-          const ax = toPxX(0);
+        if (hasYAxisLine) {
+          ctx.lineWidth = whiteAxisLw;
           ctx.beginPath();
-          ctx.moveTo(ax, padT);
-          ctx.lineTo(ax, padT + plotH);
+          ctx.moveTo(axLabel, padT);
+          ctx.lineTo(axLabel, padT + plotH);
           ctx.stroke();
+        }
+
+        // Draw larger italic serif X & Y labels cleanly at axis ends
+        ctx.font = `italic 700 ${labelFontPx}px Georgia, "Times New Roman", serif`;
+        if (isPaper) {
+          const lx = padL + plotW - Math.max(10, labelFontPx * 0.85);
+          const ly = Math.max(padT + labelFontPx * 0.9, Math.min(padT + plotH - 10, ayLabel - 8));
+          ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.82)' : 'rgba(15, 23, 42, 0.72)';
+          ctx.fillRect(lx - labelFontPx * 0.45, ly - labelFontPx * 0.85, labelFontPx * 0.95, labelFontPx * 0.95);
+          ctx.fillStyle = isLight ? '#0f172a' : '#f8fafc';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText('X', lx, ly);
+
+          const yx = Math.max(padL + labelFontPx * 0.65, Math.min(padL + plotW - labelFontPx * 0.65, axLabel + labelFontPx * 0.65));
+          const yy = padT + labelFontPx + 6;
+          ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.82)' : 'rgba(15, 23, 42, 0.72)';
+          ctx.fillRect(yx - labelFontPx * 0.45, yy - labelFontPx * 0.9, labelFontPx * 0.92, labelFontPx * 0.98);
+          ctx.fillStyle = isLight ? '#0f172a' : '#f8fafc';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText('Y', yx, yy);
+
+          // Automatic axis number labels every 5 small squares according to scale
+          if (pm && pm.minorCols > 0 && pm.minorRows > 0) {
+            const uPerSqX = (xMax - xMin) / pm.minorCols;
+            const uPerSqY = (yMax - yMin) / pm.minorRows;
+            const numFontPx = Math.max(8, Math.round(pm.cell * 0.92));
+            const fmtAxisNum = (v) => {
+              if (!Number.isFinite(v) || Math.abs(v) < 1e-9) return '0';
+              const abs = Math.abs(v);
+              if (abs >= 1e6 || abs < 1e-3) return v.toExponential(1).replace(/\.0e/, 'e');
+              return String(Number(v.toPrecision(6)));
+            };
+            const haloBg = isLight ? 'rgba(255, 255, 255, 0.80)' : 'rgba(15, 23, 42, 0.76)';
+            const numColor = isLight ? '#0f172a' : '#e2e8f0';
+            const tickHalf = Math.max(2.5, pm.cell * 0.30);
+            ctx.font = `600 ${numFontPx}px sans-serif`;
+
+            // X-axis numbers every 5 small squares
+            if (hasXAxisLine && uPerSqX > 0) {
+              const sqMinX = Math.floor((xMin / uPerSqX) / 5) * 5;
+              const sqMaxX = Math.ceil((xMax / uPerSqX) / 5) * 5;
+              const putAbove = ayLabel > padT + plotH - numFontPx - 10;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = putAbove ? 'bottom' : 'top';
+              const yOff = putAbove ? -tickHalf - 2 : tickHalf + 2;
+              for (let sq = sqMinX; sq <= sqMaxX; sq += 5) {
+                if (sq === 0) continue;
+                const val = sq * uPerSqX;
+                const px = toPxX(val);
+                if (px < padL + 8 || px > padL + plotW - 8) continue;
+                // Avoid colliding with the italic X label
+                if (putAbove && Math.abs(px - lx) < labelFontPx * 0.9) continue;
+                // Avoid colliding with the Y-axis line when close
+                if (hasYAxisLine && Math.abs(px - axLabel) < numFontPx * 0.7) continue;
+                // Small tick mark
+                ctx.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.85)' : 'rgba(248, 250, 252, 0.85)';
+                ctx.lineWidth = Math.max(1, whiteAxisLw * 0.75);
+                ctx.beginPath();
+                ctx.moveTo(px, ayLabel - tickHalf);
+                ctx.lineTo(px, ayLabel + tickHalf);
+                ctx.stroke();
+
+                const lbl = fmtAxisNum(val);
+                const tw = ctx.measureText(lbl).width;
+                const bx = px - tw / 2 - 2;
+                const by = putAbove ? ayLabel + yOff - numFontPx - 1 : ayLabel + yOff - 1;
+                ctx.fillStyle = haloBg;
+                ctx.fillRect(bx, by, tw + 4, numFontPx + 2);
+                ctx.fillStyle = numColor;
+                ctx.fillText(lbl, px, ayLabel + yOff);
+              }
+            }
+
+            // Y-axis numbers every 5 small squares
+            if (hasYAxisLine && uPerSqY > 0) {
+              const sqMinY = Math.floor((yMin / uPerSqY) / 5) * 5;
+              const sqMaxY = Math.ceil((yMax / uPerSqY) / 5) * 5;
+              const putRight = axLabel < padL + numFontPx * 2.2 + 8;
+              ctx.textAlign = putRight ? 'left' : 'right';
+              ctx.textBaseline = 'middle';
+              const xOff = putRight ? tickHalf + 3 : -tickHalf - 3;
+              for (let sq = sqMinY; sq <= sqMaxY; sq += 5) {
+                if (sq === 0) continue;
+                const val = sq * uPerSqY;
+                const py = toPxY(val);
+                if (py < padT + 8 || py > padT + plotH - 8) continue;
+                // Avoid colliding with the italic Y label only when both are on the right side
+                if (putRight && Math.abs(py - yy) < labelFontPx * 0.9) continue;
+                // Avoid colliding with the X-axis line when close
+                if (hasXAxisLine && Math.abs(py - ayLabel) < numFontPx * 0.7) continue;
+                // Small tick mark
+                ctx.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.85)' : 'rgba(248, 250, 252, 0.85)';
+                ctx.lineWidth = Math.max(1, whiteAxisLw * 0.75);
+                ctx.beginPath();
+                ctx.moveTo(axLabel - tickHalf, py);
+                ctx.lineTo(axLabel + tickHalf, py);
+                ctx.stroke();
+
+                const lbl = fmtAxisNum(val);
+                const tw = ctx.measureText(lbl).width;
+                const bx = putRight ? axLabel + xOff - 2 : axLabel + xOff - tw - 2;
+                const by = py - numFontPx / 2 - 1;
+                ctx.fillStyle = haloBg;
+                ctx.fillRect(bx, by, tw + 4, numFontPx + 2);
+                ctx.fillStyle = numColor;
+                ctx.fillText(lbl, axLabel + xOff, py);
+              }
+            }
+          }
+        } else {
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('X', Math.min(W - labelFontPx * 0.75, padL + plotW + Math.max(7, Math.round(W * 0.013))), Math.max(padT + 10, Math.min(padT + plotH - 10, ayLabel)));
+
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText('Y', Math.max(padL + 10, Math.min(padL + plotW - 10, axLabel)), Math.max(labelFontPx + 2, padT - Math.max(6, Math.round(H * 0.013))));
         }
         ctx.restore();
 
@@ -9906,10 +10324,38 @@
         });
 
         ctx.restore();
+
+        // Draw Scale Note on top of EVERYTHING (grid, border, axes, labels, and curves) so it is always visible
+        if (isPaper && pm) {
+          const autoUpx = (xMax - xMin) / pm.minorCols;
+          const autoUpy = (yMax - yMin) / pm.minorRows;
+          const defaultScaleNote = `X=${formatRatioFromUnitPerSq(autoUpx)}, Y=${formatRatioFromUnitPerSq(autoUpy)}`;
+          const scaleNote = (cfg.scaleNote || '').trim() || defaultScaleNote;
+          ctx.save();
+          const scaleFontPx = Math.max(11, Math.round(pm.cell * 1.15));
+          ctx.font = `700 ${scaleFontPx}px sans-serif`;
+          const tw = ctx.measureText(scaleNote).width;
+          const boxW = tw + 14;
+          const boxH = scaleFontPx + 9;
+          const bx = padL + plotW - boxW - 6;
+          const by = padT + plotH - boxH - 6;
+          ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.92)' : 'rgba(15, 23, 42, 0.90)';
+          ctx.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.25)' : 'rgba(248, 250, 252, 0.25)';
+          ctx.lineWidth = Math.max(0.8, pm.cell * 0.05);
+          ctx.beginPath();
+          ctx.roundRect(bx, by, boxW, boxH, 3);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = isLight ? '#0f172a' : '#f8fafc';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(scaleNote, bx + boxW - 7, by + boxH - 4);
+          ctx.restore();
+        }
         return errMsg;
       }
 
-      const graphView = { xMin: -10, xMax: 10, yMin: -8, yMax: 8 };
+      const graphView = { xMin: -10, xMax: 10, yMin: -7.5, yMax: 7.5 };
       let graphRows = [];
 
       function styleToggleSvg(style) {
@@ -10053,15 +10499,27 @@
           yMin: graphView.yMin,
           yMax: graphView.yMax,
           connectPoints: el.graphConnectPoints ? el.graphConnectPoints.checked : true,
-          bgMode: el.graphBgSelect.value || 'dark',
-          showGrid: el.graphShowGrid.checked,
-          snapLocked: el.graphSnapEnabled ? !el.graphSnapEnabled.checked : false
+          bgMode: el.graphBgSelect?.value === 'paper-light' ? 'paper-light' : 'paper',
+          scaleNote: el.graphScaleNote ? el.graphScaleNote.value : '',
+          paperCols: Math.max(10, Math.min(160, Math.round(Number(graphView.paperCols) || 40))),
+          paperRows: Math.max(10, Math.min(160, Math.round(Number(graphView.paperRows) || 30))),
+          showGrid: true
         };
       }
 
       function updateGraphPreview() {
         const cfg = readGraphModalConfig();
-        const err = renderGraphToCanvas(el.graphPreviewCanvas, cfg);
+        const isPaper = true;
+        if (el.graphScaleNoteRow) {
+          el.graphScaleNoteRow.style.display = 'flex';
+        }
+
+        if (isPaper && el.graphScaleAutoHint) {
+          const uPerSqX = (cfg.xMax - cfg.xMin) / cfg.paperCols;
+          const uPerSqY = (cfg.yMax - cfg.yMin) / cfg.paperRows;
+          el.graphScaleAutoHint.textContent = `X=${formatRatioFromUnitPerSq(uPerSqX)}, Y=${formatRatioFromUnitPerSq(uPerSqY)}`;
+        }
+        const err = renderGraphToCanvas(el.graphPreviewCanvas, cfg, (previewDrag && previewDrag.mode === 'pan' && previewDrag.frozenGridOrigin) ? { frozenGridOrigin: previewDrag.frozenGridOrigin } : null);
         el.graphErrorMsg.textContent = err || '';
       }
 
@@ -10075,9 +10533,9 @@
           ],
           xMin: -10,
           xMax: 10,
-          yMin: -8,
-          yMax: 8,
-          bgMode: state.theme === 'light' ? 'light' : 'dark',
+          yMin: -7.5,
+          yMax: 7.5,
+          bgMode: state.theme === 'light' ? 'paper-light' : 'paper',
           showGrid: true
         };
         graphRows = normalizeGraphRows(gd);
@@ -10086,14 +10544,19 @@
         }
         graphView.xMin = gd.xMin ?? -10;
         graphView.xMax = gd.xMax ?? 10;
-        graphView.yMin = gd.yMin ?? -8;
-        graphView.yMax = gd.yMax ?? 8;
+        graphView.yMin = gd.yMin ?? -7.5;
+        graphView.yMax = gd.yMax ?? 7.5;
         el.graphModalHeading.textContent = existingImg ? 'Edit Graph' : 'Graph Plotter';
         el.btnSaveGraphModal.textContent = existingImg ? 'Update Graph' : 'Insert Graph';
         if (el.graphConnectPoints) el.graphConnectPoints.checked = gd.connectPoints !== false;
-        el.graphBgSelect.value = gd.bgMode || 'dark';
-        el.graphShowGrid.checked = gd.showGrid !== false;
-        if (el.graphSnapEnabled) el.graphSnapEnabled.checked = gd.snapLocked !== true;
+        el.graphBgSelect.value = (gd.bgMode === 'paper-light' || gd.bgMode === 'light') ? 'paper-light' : 'paper';
+        graphView.paperCols = Math.max(10, Math.min(160, Math.round(Number(gd.paperCols) || 40)));
+        graphView.paperRows = Math.max(10, Math.min(160, Math.round(Number(gd.paperRows) || 30)));
+        if (el.graphScaleNote) {
+          const autoDef = `X=${formatRatioFromUnitPerSq((graphView.xMax - graphView.xMin) / graphView.paperCols)}, Y=${formatRatioFromUnitPerSq((graphView.yMax - graphView.yMin) / graphView.paperRows)}`;
+          el.graphScaleNote.value = (gd.scaleNote || '').trim() || autoDef;
+        }
+        if (el.graphShowGrid) el.graphShowGrid.checked = true;
         el.graphWindow.classList.remove('minimized');
         if (el.btnMinGraphModal) el.btnMinGraphModal.textContent = '−';
         el.graphWindow.classList.add('open');
@@ -10140,12 +10603,18 @@
         el.graphPreviewCanvas.setPointerCapture(e.pointerId);
         const { sx, sy } = getPreviewCanvasPos(e);
         const mode = hitTestPreviewAxis(sx, sy);
+        const _pCols = Math.max(6, Math.min(200, Math.round(Number(graphView.paperCols) || 40)));
+        const _pRows = Math.max(6, Math.min(200, Math.round(Number(graphView.paperRows) || 30)));
         previewDrag = {
           id: e.pointerId,
           mode,
           startSx: sx,
           startSy: sy,
-          orig: { ...graphView }
+          orig: { ...graphView },
+          frozenGridOrigin: {
+            c: Math.round(((0 - graphView.xMin) / (graphView.xMax - graphView.xMin)) * _pCols),
+            r: Math.round(((graphView.yMax - 0) / (graphView.yMax - graphView.yMin)) * _pRows)
+          }
         };
         el.graphPreviewCanvas.style.cursor = mode === 'x-axis' ? 'ew-resize' : (mode === 'y-axis' ? 'ns-resize' : 'grabbing');
       });
@@ -10166,30 +10635,82 @@
         if (previewDrag.mode === 'pan') {
           const dxMath = -((sx - previewDrag.startSx) / m.plotW) * origXSpan;
           const dyMath = ((sy - previewDrag.startSy) / m.plotH) * origYSpan;
-          graphView.xMin = orig.xMin + dxMath;
-          graphView.xMax = orig.xMax + dxMath;
-          graphView.yMin = orig.yMin + dyMath;
-          graphView.yMax = orig.yMax + dyMath;
+          let nextXMin = orig.xMin + dxMath;
+          let nextXMax = orig.xMax + dxMath;
+          let nextYMin = orig.yMin + dyMath;
+          let nextYMax = orig.yMax + dyMath;
+
+          // In Graph Paper mode, snap X & Y axes smoothly onto the red 10-square major lines!
+          if (true) {
+            const pCols = Math.max(10, Math.min(160, Math.round(Number(graphView.paperCols) || 40)));
+            const pRows = Math.max(10, Math.min(160, Math.round(Number(graphView.paperRows) || 30)));
+            const majorStepX = (origXSpan / pCols) * 10;
+            const majorStepY = (origYSpan / pRows) * 10;
+            const snapTolX = majorStepX * 0.30;
+            const snapTolY = majorStepY * 0.30;
+            const fr = previewDrag.frozenGridOrigin || { c: 0, r: 0 };
+            const uSqX = origXSpan / pCols;
+            const uSqY = origYSpan / pRows;
+            if (majorStepX > 0) {
+              const curSqX = (0 - nextXMin) / uSqX;
+              const nearestMajSqX = fr.c + Math.round((curSqX - fr.c) / 10) * 10;
+              const errX = (curSqX - nearestMajSqX) * uSqX;
+              if (Math.abs(errX) <= snapTolX) {
+                nextXMin += errX;
+                nextXMax += errX;
+              }
+            }
+            if (majorStepY > 0) {
+              const curSqY = (nextYMax - 0) / uSqY;
+              const nearestMajSqY = fr.r + Math.round((curSqY - fr.r) / 10) * 10;
+              const errY = (curSqY - nearestMajSqY) * uSqY;
+              if (Math.abs(errY) <= snapTolY) {
+                nextYMin -= errY;
+                nextYMax -= errY;
+              }
+            }
+          }
+
+          graphView.xMin = nextXMin;
+          graphView.xMax = nextXMax;
+          graphView.yMin = nextYMin;
+          graphView.yMax = nextYMax;
         } else if (previewDrag.mode === 'x-axis') {
           const pivotX = (orig.xMin <= 0 && orig.xMax >= 0) ? 0 : (orig.xMin + orig.xMax) / 2;
           const factor = Math.exp(-(sx - previewDrag.startSx) * 0.008);
           const clamped = Math.max(0.05, Math.min(20, factor));
           graphView.xMin = pivotX + (orig.xMin - pivotX) * clamped;
           graphView.xMax = pivotX + (orig.xMax - pivotX) * clamped;
+          if (el.graphScaleNote) {
+            const pCols = Math.max(6, Math.min(200, Math.round(Number(graphView.paperCols) || 40)));
+            const pRows = Math.max(6, Math.min(200, Math.round(Number(graphView.paperRows) || 30)));
+            const uPerSqX = (graphView.xMax - graphView.xMin) / pCols;
+            const uPerSqY = (graphView.yMax - graphView.yMin) / pRows;
+            el.graphScaleNote.value = `X=${formatRatioFromUnitPerSq(uPerSqX)}, Y=${formatRatioFromUnitPerSq(uPerSqY)}`;
+          }
         } else if (previewDrag.mode === 'y-axis') {
           const pivotY = (orig.yMin <= 0 && orig.yMax >= 0) ? 0 : (orig.yMin + orig.yMax) / 2;
           const factor = Math.exp((sy - previewDrag.startSy) * 0.008);
           const clamped = Math.max(0.05, Math.min(20, factor));
           graphView.yMin = pivotY + (orig.yMin - pivotY) * clamped;
           graphView.yMax = pivotY + (orig.yMax - pivotY) * clamped;
+          if (el.graphScaleNote) {
+            const pCols = Math.max(6, Math.min(200, Math.round(Number(graphView.paperCols) || 40)));
+            const pRows = Math.max(6, Math.min(200, Math.round(Number(graphView.paperRows) || 30)));
+            const uPerSqX = (graphView.xMax - graphView.xMin) / pCols;
+            const uPerSqY = (graphView.yMax - graphView.yMin) / pRows;
+            el.graphScaleNote.value = `X=${formatRatioFromUnitPerSq(uPerSqX)}, Y=${formatRatioFromUnitPerSq(uPerSqY)}`;
+          }
         }
         updateGraphPreview();
       });
 
       const endPreviewDrag = (e) => {
         if (!previewDrag || previewDrag.id !== e.pointerId) return;
+        const wasPan = previewDrag.mode === 'pan';
         previewDrag = null;
         el.graphPreviewCanvas.style.cursor = 'grab';
+        if (wasPan) updateGraphPreview();
       };
       el.graphPreviewCanvas.addEventListener('pointerup', endPreviewDrag);
       el.graphPreviewCanvas.addEventListener('pointercancel', endPreviewDrag);
@@ -10205,20 +10726,40 @@
         const ty = Math.max(0, Math.min(1, (sy - m.padT) / m.plotH));
         const mx = graphView.xMin + tx * xSpan;
         const my = graphView.yMax - ty * ySpan;
-        const newXSpan = Math.max(0.05, Math.min(1e5, xSpan * zoomFactor));
-        const newYSpan = Math.max(0.05, Math.min(1e5, ySpan * zoomFactor));
-        graphView.xMin = mx - tx * newXSpan;
-        graphView.xMax = graphView.xMin + newXSpan;
-        graphView.yMax = my + ty * newYSpan;
-        graphView.yMin = graphView.yMax - newYSpan;
+        if (true) {
+          const curCols = Math.max(10, Math.min(160, Math.round(Number(graphView.paperCols) || 40)));
+          const curRows = Math.max(10, Math.min(160, Math.round(Number(graphView.paperRows) || 30)));
+          const step = e.deltaY > 0 ? 5 : -5;
+          const nextCols = Math.max(10, Math.min(160, curCols + step));
+          const nextRows = Math.max(10, Math.min(160, curRows + step));
+          const uPerSqX = xSpan / curCols;
+          const uPerSqY = ySpan / curRows;
+          graphView.paperCols = nextCols;
+          graphView.paperRows = nextRows;
+          const newXSpan = nextCols * uPerSqX;
+          const newYSpan = nextRows * uPerSqY;
+          graphView.xMin = mx - tx * newXSpan;
+          graphView.xMax = graphView.xMin + newXSpan;
+          graphView.yMax = my + ty * newYSpan;
+          graphView.yMin = graphView.yMax - newYSpan;
+        } else {
+          const newXSpan = Math.max(0.05, Math.min(1e5, xSpan * zoomFactor));
+          const newYSpan = Math.max(0.05, Math.min(1e5, ySpan * zoomFactor));
+          graphView.xMin = mx - tx * newXSpan;
+          graphView.xMax = graphView.xMin + newXSpan;
+          graphView.yMax = my + ty * newYSpan;
+          graphView.yMin = graphView.yMax - newYSpan;
+        }
         updateGraphPreview();
       }, { passive: false });
 
       el.btnGraphResetView.addEventListener('click', () => {
         graphView.xMin = -10;
         graphView.xMax = 10;
-        graphView.yMin = -8;
-        graphView.yMax = 8;
+        graphView.yMin = -7.5;
+        graphView.yMax = 7.5;
+        graphView.paperCols = 40;
+        graphView.paperRows = 30;
         updateGraphPreview();
       });
 
@@ -10229,9 +10770,18 @@
 
       function saveGraphModal() {
         const cfg = readGraphModalConfig();
+        const isPaper = true;
+        const pCols = isPaper ? Math.max(6, Math.min(200, Math.round(Number(cfg.paperCols) || 40))) : 40;
+        const pRows = isPaper ? Math.max(6, Math.min(200, Math.round(Number(cfg.paperRows) || 30))) : 30;
         const off = document.createElement('canvas');
-        off.width = 960;
-        off.height = 720;
+        if (isPaper) {
+          const aspect = Math.max(0.25, Math.min(4, pCols / pRows));
+          if (aspect >= 1) { off.width = 960; off.height = Math.round(960 / aspect); }
+          else { off.height = 960; off.width = Math.round(960 * aspect); }
+        } else {
+          off.width = 960;
+          off.height = 720;
+        }
         const err = renderGraphToCanvas(off, cfg);
         if (err) {
           el.graphErrorMsg.textContent = err;
@@ -10244,6 +10794,16 @@
         if (state.editingGraph && state.editingGraph.imgObj) {
           const { pageIdx, imgObj } = state.editingGraph;
           pushUndoSnapshot();
+          if (isPaper) {
+            const prevPm = getGraphPaperMetrics(imgObj.w, imgObj.h, imgObj.x, imgObj.y, imgObj.graphData || cfg);
+            const cell = Math.max(2, prevPm.cell || 9);
+            const cx = imgObj.x + imgObj.w / 2;
+            const cy = imgObj.y + imgObj.h / 2;
+            imgObj.w = pCols * cell;
+            imgObj.h = pRows * cell;
+            imgObj.x = cx - imgObj.w / 2;
+            imgObj.y = cy - imgObj.h / 2;
+          }
           imgObj.src = dataUrl;
           imgObj.graphData = { ...cfg };
           geoSnapCache = null;
@@ -10260,8 +10820,13 @@
         const layer = getActiveLayer(page);
         if (!layer.images) layer.images = [];
 
-        const targetW = 360;
-        const targetH = 270;
+        let targetW = 360;
+        let targetH = 270;
+        if (isPaper) {
+          const cell = Math.min(360 / pCols, 270 / pRows);
+          targetW = pCols * cell;
+          targetH = pRows * cell;
+        }
         let x = 100, y = 100;
         if (note.mode === 'infinite') {
           const rect = el.infiniteContainer.getBoundingClientRect();
@@ -10445,7 +11010,7 @@
         };
 
         // Combined auto-fit across domains & point sets
-        let xMin = -10, xMax = 10, yMin = -8, yMax = 8;
+        let xMin = -10, xMax = 10, yMin = -7.5, yMax = 7.5;
         let domLo = Infinity, domHi = -Infinity;
         const allYs = [];
 
@@ -10484,14 +11049,20 @@
           }
         }
 
+        const pCols = 40;
+        const pRows = 30;
+        const defaultScaleNote = `X=${formatRatioFromUnitPerSq((xMax - xMin) / pCols)}, Y=${formatRatioFromUnitPerSq((yMax - yMin) / pRows)}`;
         const cfg = {
           rows,
           xMin,
           xMax,
           yMin,
           yMax,
+          paperCols: pCols,
+          paperRows: pRows,
+          scaleNote: defaultScaleNote,
           connectPoints: true,
-          bgMode: state.theme === 'light' ? 'light' : 'dark',
+          bgMode: state.theme === 'light' ? 'paper-light' : 'paper',
           showGrid: true
         };
 
@@ -10554,6 +11125,31 @@
           const inputs = el.graphRowsList?.querySelectorAll('.graph-row-input');
           inputs?.[inputs.length - 1]?.focus();
         });
+      }
+      if (el.graphScaleNote) {
+        const applyScaleNoteToView = () => {
+          
+          const parsed = parsePaperScaleNotation(el.graphScaleNote.value);
+          if (parsed) {
+            if (parsed.x) {
+              const cx = (graphView.xMin + graphView.xMax) / 2;
+              const pCols = Math.max(10, Math.min(160, Math.round(Number(graphView.paperCols) || 40)));
+              const halfX = (pCols * (parsed.x.unit / parsed.x.sq)) / 2;
+              graphView.xMin = cx - halfX;
+              graphView.xMax = cx + halfX;
+            }
+            if (parsed.y) {
+              const cy = (graphView.yMin + graphView.yMax) / 2;
+              const pRows = Math.max(10, Math.min(160, Math.round(Number(graphView.paperRows) || 30)));
+              const halfY = (pRows * (parsed.y.unit / parsed.y.sq)) / 2;
+              graphView.yMin = cy - halfY;
+              graphView.yMax = cy + halfY;
+            }
+          }
+          updateGraphPreview();
+        };
+        el.graphScaleNote.addEventListener('input', applyScaleNoteToView);
+        el.graphScaleNote.addEventListener('change', applyScaleNoteToView);
       }
       [el.graphConnectPoints, el.graphBgSelect, el.graphShowGrid].filter(Boolean).forEach((inp) => {
         inp.addEventListener('input', updateGraphPreview);
@@ -11126,6 +11722,7 @@
       function getGeoSnapCandidates(page, excludeStrokeIds = null, excludeRuler = false, excludeCompass = false) {
         const pts = [];
         const segs = [];
+        const gridSegs = [];
         const arcs = [];
         if (!page) return { pts, segs, _page: page };
         ensurePageLayers(page);
@@ -11134,22 +11731,20 @@
           if (layer.visible === false) continue;
           for (const im of (layer.images || [])) {
             const gd = im.graphData;
-            if (!gd || gd.snapLocked === true) continue;
+            if (!gd) continue;
             const xMin = parseFloat(gd.xMin);
             const xMax = parseFloat(gd.xMax);
             const yMin = parseFloat(gd.yMin);
             const yMax = parseFloat(gd.yMax);
             if (!isFinite(xMin) || !isFinite(xMax) || !isFinite(yMin) || !isFinite(yMax) || xMax <= xMin || yMax <= yMin) continue;
 
-            // Match renderGraphToCanvas inner plot box padding exactly
-            const padL = im.w * 0.085;
-            const padR = im.w * 0.045;
-            const padT = im.h * 0.06;
-            const padB = im.h * 0.09;
-            const gx = im.x + padL;
-            const gy = im.y + padT;
-            const gw = im.w - padL - padR;
-            const gh = im.h - padT - padB;
+            // Match renderGraphToCanvas inner plot box (including constant-square Graph Paper mode)
+            const isPaper = true;
+            const pmSnap = isPaper ? getGraphPaperMetrics(im.w, im.h, im.x, im.y, gd) : null;
+            const gx = isPaper ? pmSnap.plotL : (im.x + im.w * 0.085);
+            const gy = isPaper ? pmSnap.plotT : (im.y + im.h * 0.06);
+            const gw = isPaper ? pmSnap.plotW : (im.w - im.w * 0.085 - im.w * 0.045);
+            const gh = isPaper ? pmSnap.plotH : (im.h - im.h * 0.06 - im.h * 0.09);
             if (gw <= 4 || gh <= 4) continue;
             const toX = (x) => gx + ((x - xMin) / (xMax - xMin)) * gw;
             const toY = (y) => gy + ((yMax - y) / (yMax - yMin)) * gh;
@@ -11187,7 +11782,28 @@
             }
 
             // Grid tick lines & intersections (exact match with renderGraphToCanvas)
-            if (gd.showGrid !== false) {
+            if (isPaper && pmSnap) {
+              const { cell, minorCols, minorRows, majorEvery } = pmSnap;
+              const totalCells = minorCols * minorRows;
+              // Add every 1-square line (edge snapping works everywhere on the grid)
+              const lineStep = totalCells <= 4500 ? 1 : majorEvery;
+              for (let c = 0; c <= minorCols; c += lineStep) {
+                const px = gx + c * cell;
+                gridSegs.push({ a: { x: px, y: gy }, b: { x: px, y: gy + gh }, sid, si: si++, isGrid: true });
+              }
+              for (let r = 0; r <= minorRows; r += lineStep) {
+                const py = gy + r * cell;
+                gridSegs.push({ a: { x: gx, y: py }, b: { x: gx + gw, y: py }, sid, si: si++, isGrid: true });
+              }
+              // Add EVERY little square's intersection (up to 4500 cells = instant 60fps!)
+              const intStep = totalCells <= 4500 ? 1 : majorEvery;
+              for (let c = 0; c <= minorCols; c += intStep) {
+                const px = gx + c * cell;
+                for (let r = 0; r <= minorRows; r += intStep) {
+                  pts.push({ x: px, y: gy + r * cell, kind: 'intersection' });
+                }
+              }
+            } else if (gd.showGrid !== false) {
               const stepX = niceGridStep(xMax - xMin, 8);
               const stepY = niceGridStep(yMax - yMin, 6);
               const xCoords = [];
@@ -11378,11 +11994,16 @@
           pts.push({ x: c.cx, y: c.cy, kind: 'endpoint' });
         }
 
+        // Keep user stroke segments at the front before graph grid lines so truncation never drops stroke intersections
+        const userSegCount = segs.length;
+        for (let gi = 0; gi < gridSegs.length; gi++) segs.push(gridSegs[gi]);
+
         // Compute segment intersections using sweep-and-prune (skipped when intersection snap is off)
         const sOptCur = state.snapOptions || { endpoint: true, intersection: true, center: true, stroke: true };
         if (sOptCur.intersection && (segs.length > 1 || arcs.length > 1)) {
           const tol = 2.5;
-          const maxSegs = Math.min(segs.length, 2000);
+          const arcSidSet = new Set(arcs.map(a => a.sid));
+          const maxSegs = Math.min(segs.length, Math.max(userSegCount, 4000));
           const boxed = new Array(maxSegs);
           for (let i = 0; i < maxSegs; i++) {
             const s = segs[i];
@@ -11409,6 +12030,10 @@
               if (b2.minX > b1.maxX) break; // Sweep-and-prune early exit
               if (b2.maxY < b1.minY || b2.minY > b1.maxY) continue;
               const s2 = b2.s;
+              // Grid-to-grid intersections are already added directly above
+              if (s1.isGrid && s2.isGrid) continue;
+              // Skip approximate chord intersections for compass arcs; exact analytical circle/arc intersections run below
+              if (arcSidSet.has(s1.sid) || arcSidSet.has(s2.sid)) continue;
               if (s1.sid === s2.sid) {
                 if (s1.isGeoCurve || Math.abs(s1.si - s2.si) <= 2) continue;
               }
@@ -11453,7 +12078,7 @@
               const rSq = arc.r * arc.r;
               for (let i = 0; i < segs.length; i++) {
                 const s = segs[i];
-                if (s.sid === arc.sid) continue;
+                if (s.sid === arc.sid || arcSidSet.has(s.sid)) continue;
                 const a = s.a, b = s.b;
                 const dx = b.x - a.x, dy = b.y - a.y;
                 const fx = a.x - arc.cx, fy = a.y - arc.cy;
@@ -11800,6 +12425,125 @@
       }
 
 
+
+      function _lassoPointInPoly(px, py, poly) {
+        let inside = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const xi = poly[i].x, yi = poly[i].y;
+          const xj = poly[j].x, yj = poly[j].y;
+          const intersect = ((yi > py) !== (yj > py)) &&
+            (px < (xj - xi) * (py - yi) / ((yj - yi) || 1e-12) + xi);
+          if (intersect) inside = !inside;
+        }
+        return inside;
+      }
+
+      function _lassoSegsIntersect(a, b, c, d) {
+        const ccw = (p1, p2, p3) => (p3.y - p1.y) * (p2.x - p1.x) > (p2.y - p1.y) * (p3.x - p1.x);
+        return (ccw(a, c, d) !== ccw(b, c, d)) && (ccw(a, b, c) !== ccw(a, b, d));
+      }
+
+      function _lassoPolyIntersectsRect(poly, x0, y0, x1, y1) {
+        const corners = [
+          { x: x0, y: y0 },
+          { x: x1, y: y0 },
+          { x: x1, y: y1 },
+          { x: x0, y: y1 }
+        ];
+        if (corners.some(c => _lassoPointInPoly(c.x, c.y, poly))) return true;
+        if (poly.some(p => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1)) return true;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const pA = poly[j], pB = poly[i];
+          for (let e = 0; e < 4; e++) {
+            if (_lassoSegsIntersect(pA, pB, corners[e], corners[(e + 1) % 4])) return true;
+          }
+        }
+        return false;
+      }
+
+      function collectLassoItems(layer, poly, isCrossing) {
+        const items = [];
+        if (!layer || !poly || poly.length < 3) return items;
+        // Compute polygon bbox for fast early rejection
+        let pMinX = Infinity, pMinY = Infinity, pMaxX = -Infinity, pMaxY = -Infinity;
+        for (const p of poly) {
+          if (p.x < pMinX) pMinX = p.x;
+          if (p.y < pMinY) pMinY = p.y;
+          if (p.x > pMaxX) pMaxX = p.x;
+          if (p.y > pMaxY) pMaxY = p.y;
+        }
+        const rectTest = (x0, y0, x1, y1, rot = 0) => {
+          let corners;
+          if (rot) {
+            const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+            const cos = Math.cos(rot), sin = Math.sin(rot);
+            const rp = (px, py) => ({
+              x: cx + (px - cx) * cos - (py - cy) * sin,
+              y: cy + (px - cx) * sin + (py - cy) * cos
+            });
+            corners = [rp(x0, y0), rp(x1, y0), rp(x1, y1), rp(x0, y1)];
+            const bx0 = Math.min(...corners.map(c => c.x)), bx1 = Math.max(...corners.map(c => c.x));
+            const by0 = Math.min(...corners.map(c => c.y)), by1 = Math.max(...corners.map(c => c.y));
+            if (bx1 < pMinX || bx0 > pMaxX || by1 < pMinY || by0 > pMaxY) return false;
+            return corners.every(c => _lassoPointInPoly(c.x, c.y, poly));
+          }
+          if (x1 < pMinX || x0 > pMaxX || y1 < pMinY || y0 > pMaxY) return false;
+          if (isCrossing) return _lassoPolyIntersectsRect(poly, x0, y0, x1, y1);
+          return _lassoPointInPoly(x0, y0, poly) &&
+                 _lassoPointInPoly(x1, y0, poly) &&
+                 _lassoPointInPoly(x1, y1, poly) &&
+                 _lassoPointInPoly(x0, y1, poly);
+        };
+        for (const st of (layer.strokes || [])) {
+          const pts = st.points;
+          if (!pts || pts.length === 0) continue;
+          if (isCrossing) {
+            let hit = pts.some(p => _lassoPointInPoly(p.x, p.y, poly));
+            if (!hit) {
+              for (let s = 0; !hit && s < pts.length - 1; s++) {
+                const a = pts[s], b = pts[s + 1];
+                if (Math.max(a.x, b.x) < pMinX || Math.min(a.x, b.x) > pMaxX ||
+                    Math.max(a.y, b.y) < pMinY || Math.min(a.y, b.y) > pMaxY) continue;
+                for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                  if (_lassoSegsIntersect(a, b, poly[j], poly[i])) { hit = true; break; }
+                }
+              }
+            }
+            if (hit) items.push({ kind: 'stroke', id: st.id });
+          } else {
+            if (pts.every(p => _lassoPointInPoly(p.x, p.y, poly))) {
+              items.push({ kind: 'stroke', id: st.id });
+            }
+          }
+        }
+        for (const t of (layer.texts || [])) {
+          if (rectTest(t.x, t.y, t.x + (t.w || t._w || 60), t.y + (t.h || t._h || 24), t.rotation || 0)) {
+            items.push({ kind: 'text', id: t.id });
+          }
+        }
+        for (const eq of (layer.equations || [])) {
+          if (rectTest(eq.x, eq.y, eq.x + eq.w, eq.y + eq.h, eq.rotation || 0)) {
+            items.push({ kind: 'eq', id: eq.id });
+          }
+        }
+        for (const im of (layer.images || [])) {
+          if (rectTest(im.x, im.y, im.x + im.w, im.y + im.h, im.rotation || 0)) {
+            items.push({ kind: 'image', id: im.id });
+          }
+        }
+        for (const fl of (layer.fills || [])) {
+          if (rectTest(fl.x, fl.y, fl.x + fl.w, fl.y + fl.h, fl.rotation || 0)) {
+            items.push({ kind: 'fill', id: fl.id });
+          }
+        }
+        for (const d of (layer.dims || [])) {
+          const b = getDimBBox(d);
+          if (rectTest(b.x0, b.y0, b.x1, b.y1)) {
+            items.push({ kind: 'dim', id: d.id });
+          }
+        }
+        return items;
+      }
       // =====================================================================
       // 7D. CAD-STYLE DIMENSION TOOLS (LENGTH, RADIUS, ANGLE)
       // =====================================================================
@@ -12346,6 +13090,42 @@
         scheduleSave();
         scheduleSelPageRender(pageIdx);
       });
+
+      function applySelBgChange(commitSave) {
+        const note = getActiveNote();
+        const pageIdx = state.selection?.pageIdx;
+        const page = note?.pages[pageIdx];
+        if (!page || getSelectionLockState(page).allLocked) return;
+        const rawObjs = getSelectedObjects(page);
+        const targets = [
+          ...(rawObjs.texts || []).filter(o => !o.locked),
+          ...(rawObjs.equations || []).filter(o => !o.locked)
+        ];
+        if (targets.length === 0) return;
+        const pct = Math.max(0, Math.min(100, parseInt(el.selBgOpacityInput?.value, 10) || 0));
+        const col = el.selBgColorInput?.value || '#0f172a';
+        if (el.selBgOpacityVal) el.selBgOpacityVal.textContent = pct > 0 ? pct + '%' : 'Off';
+        if (commitSave) pushUndoSnapshot();
+        targets.forEach(obj => {
+          obj.bgColor = pct > 0 ? col : null;
+          obj.bgOpacity = pct / 100;
+        });
+        if (commitSave) scheduleSave();
+        scheduleSelPageRender(pageIdx);
+      }
+      if (el.selBgColorInput) {
+        el.selBgColorInput.addEventListener('input', () => {
+          if (el.selBgOpacityInput && (parseInt(el.selBgOpacityInput.value, 10) || 0) === 0) {
+            el.selBgOpacityInput.value = '80';
+          }
+          applySelBgChange(false);
+        });
+        el.selBgColorInput.addEventListener('change', () => applySelBgChange(true));
+      }
+      if (el.selBgOpacityInput) {
+        el.selBgOpacityInput.addEventListener('input', () => applySelBgChange(false));
+        el.selBgOpacityInput.addEventListener('change', () => applySelBgChange(true));
+      }
 
       el.selFontSelect.addEventListener('change', () => {
         const note = getActiveNote();
@@ -14641,6 +15421,32 @@
         return null;
       }
 
+      function hexToRgba(hex, alpha) {
+        const h = (hex || '#0f172a').replace('#', '');
+        const full = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
+        const r = parseInt(full.slice(0, 2), 16) || 0;
+        const g = parseInt(full.slice(2, 4), 16) || 0;
+        const b = parseInt(full.slice(4, 6), 16) || 0;
+        return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, alpha))})`;
+      }
+
+      function drawObjectBg(ctx, x, y, w, h, bgColor, bgOpacity, pad = 0, radius = 4) {
+        const op = Number(bgOpacity);
+        if (!bgColor || !Number.isFinite(op) || op <= 0) return;
+        const rx = x - pad, ry = y - pad, rw = w + pad * 2, rh = h + pad * 2;
+        const rr = Math.min(radius, rw / 2, rh / 2);
+        ctx.save();
+        ctx.fillStyle = hexToRgba(bgColor, op);
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(rx, ry, rw, rh, rr);
+        } else {
+          ctx.rect(rx, ry, rw, rh);
+        }
+        ctx.fill();
+        ctx.restore();
+      }
+
       function drawTextObject(ctx, txt) {
         ctx.save();
         const fontSize = txt.fontSize || 20;
@@ -14669,6 +15475,8 @@
 
         txt._w = txt.w;
         txt._h = txt.h;
+
+        drawObjectBg(ctx, txt.x, txt.y, txt.w, txt.h, txt.bgColor, txt.bgOpacity, 2, 4);
 
         ctx.beginPath();
         ctx.rect(txt.x - 2, txt.y - topBleed, txt.w + 4, txt.h + topBleed + botBleed);
@@ -15265,7 +16073,16 @@
                 ctx.rotate(obj.rotation);
                 ctx.translate(-icx, -icy);
               }
-              if (im && im.complete && im.naturalWidth > 0) {
+              if (obj.graphData && typeof renderGraphToCanvas === 'function') {
+                // Live vector Graph Paper rendering (60fps real-time ruler-style square extension!)
+                ctx.save();
+                ctx.translate(obj.x, obj.y);
+                ctx.beginPath();
+                ctx.rect(0, 0, obj.w, obj.h);
+                ctx.clip();
+                renderGraphToCanvas({ width: obj.w, height: obj.h, getContext: () => ctx }, obj.graphData, { skipClear: true, frozenGridOrigin: obj._frozenGridOrigin || null });
+                ctx.restore();
+              } else if (im && im.complete && im.naturalWidth > 0) {
                 ctx.drawImage(im, obj.x, obj.y, obj.w, obj.h);
               } else {
                 ctx.fillStyle = 'rgba(255,255,255,0.06)';
@@ -15337,6 +16154,7 @@
                   ctx.rotate(obj.rotation);
                   ctx.translate(-ecx, -ecy);
                 }
+                drawObjectBg(ctx, obj.x, obj.y, obj.w, obj.h, obj.bgColor, obj.bgOpacity, 4, 4);
                 ctx.drawImage(im, obj.x, obj.y, obj.w, obj.h);
                 ctx.restore();
               }
@@ -15414,9 +16232,20 @@
             }
             return t0 <= t1;
           };
-          const rectMatch = (ox0, oy0, ox1, oy1) => isCrossing
-            ? (ox0 <= rx2 && ox1 >= rx && oy0 <= ry2 && oy1 >= ry)
-            : (ox0 >= rx && ox1 <= rx2 && oy0 >= ry && oy1 <= ry2);
+          const rectMatch = (ox0, oy0, ox1, oy1, rot = 0) => {
+            if (rot) {
+              const cx = (ox0 + ox1) / 2, cy = (oy0 + oy1) / 2;
+              const hw = (ox1 - ox0) / 2, hh = (oy1 - oy0) / 2;
+              const cos = Math.cos(rot), sin = Math.sin(rot);
+              const ex = Math.abs(hw * cos) + Math.abs(hh * sin);
+              const ey = Math.abs(hw * sin) + Math.abs(hh * cos);
+              ox0 = cx - ex; ox1 = cx + ex;
+              oy0 = cy - ey; oy1 = cy + ey;
+            }
+            return isCrossing
+              ? (ox0 <= rx2 && ox1 >= rx && oy0 <= ry2 && oy1 >= ry)
+              : (ox0 >= rx && ox1 <= rx2 && oy0 >= ry && oy1 <= ry2);
+          };
           for (const st of (l.strokes || [])) {
             const pts = st.points || [];
             if (pts.length === 0) continue;
@@ -15435,16 +16264,16 @@
           }
           for (const t of (l.texts || [])) {
             const tw = t._w || t.w || 60, th = t._h || t.h || 24;
-            if (rectMatch(t.x, t.y, t.x + tw, t.y + th)) out.push({ kind: 'text', id: t.id });
+            if (rectMatch(t.x, t.y, t.x + tw, t.y + th, t.rotation || 0)) out.push({ kind: 'text', id: t.id });
           }
           for (const eq of (l.equations || [])) {
-            if (rectMatch(eq.x, eq.y, eq.x + eq.w, eq.y + eq.h)) out.push({ kind: 'eq', id: eq.id });
+            if (rectMatch(eq.x, eq.y, eq.x + eq.w, eq.y + eq.h, eq.rotation || 0)) out.push({ kind: 'eq', id: eq.id });
           }
           for (const im of (l.images || [])) {
-            if (rectMatch(im.x, im.y, im.x + im.w, im.y + im.h)) out.push({ kind: 'image', id: im.id });
+            if (rectMatch(im.x, im.y, im.x + im.w, im.y + im.h, im.rotation || 0)) out.push({ kind: 'image', id: im.id });
           }
           for (const fl of (l.fills || [])) {
-            if (rectMatch(fl.x, fl.y, fl.x + fl.w, fl.y + fl.h)) out.push({ kind: 'fill', id: fl.id });
+            if (rectMatch(fl.x, fl.y, fl.x + fl.w, fl.y + fl.h, fl.rotation || 0)) out.push({ kind: 'fill', id: fl.id });
           }
           for (const d of (l.dims || [])) {
             const db = getDimBBox(d);
@@ -15483,25 +16312,33 @@
               }
             }
           }
-          const drawBox = (x, y, w, h) => {
+          const drawBox = (x, y, w, h, rot = 0) => {
+            ctx.save();
+            if (rot) {
+              const cx = x + w / 2, cy = y + h / 2;
+              ctx.translate(cx, cy);
+              ctx.rotate(rot);
+              ctx.translate(-cx, -cy);
+            }
             ctx.globalAlpha = 1;
             ctx.fillStyle = fillCol;
             ctx.strokeStyle = strokeCol;
             ctx.lineWidth = 1.6 / zH;
             ctx.fillRect(x - 2 / zH, y - 2 / zH, w + 4 / zH, h + 4 / zH);
             ctx.strokeRect(x - 2 / zH, y - 2 / zH, w + 4 / zH, h + 4 / zH);
+            ctx.restore();
           };
           if (byKind.text.size > 0 && l.texts) {
-            for (const t of l.texts) if (byKind.text.has(t.id)) drawBox(t.x, t.y, t._w || t.w || 60, t._h || t.h || 24);
+            for (const t of l.texts) if (byKind.text.has(t.id)) drawBox(t.x, t.y, t._w || t.w || 60, t._h || t.h || 24, t.rotation || 0);
           }
           if (byKind.eq.size > 0 && l.equations) {
-            for (const eq of l.equations) if (byKind.eq.has(eq.id)) drawBox(eq.x, eq.y, eq.w, eq.h);
+            for (const eq of l.equations) if (byKind.eq.has(eq.id)) drawBox(eq.x, eq.y, eq.w, eq.h, eq.rotation || 0);
           }
           if (byKind.image.size > 0 && l.images) {
-            for (const im of l.images) if (byKind.image.has(im.id)) drawBox(im.x, im.y, im.w, im.h);
+            for (const im of l.images) if (byKind.image.has(im.id)) drawBox(im.x, im.y, im.w, im.h, im.rotation || 0);
           }
           if (byKind.fill.size > 0 && l.fills) {
-            for (const fl of l.fills) if (byKind.fill.has(fl.id)) drawBox(fl.x, fl.y, fl.w, fl.h);
+            for (const fl of l.fills) if (byKind.fill.has(fl.id)) drawBox(fl.x, fl.y, fl.w, fl.h, fl.rotation || 0);
           }
           if (byKind.dim.size > 0 && l.dims) {
             for (const d of l.dims) {
@@ -15530,10 +16367,10 @@
             ctx.strokeRect(b.x, b.y, b.w, b.h);
             ctx.setLineDash([]);
 
+            const selObjs = getSelectedObjects(page);
             if (!isSelLocked) {
               // 4 corner resize handles
               const hs = 10 / z;
-              const selObjs = getSelectedObjects(page);
               const textOnlySel = selObjs.texts.length > 0 &&
                 selObjs.strokes.length === 0 &&
                 selObjs.equations.length === 0 &&
@@ -15545,7 +16382,13 @@
                 [b.x, b.y + b.h],
                 [b.x + b.w, b.y + b.h]
               ];
-              if (textOnlySel) {
+              const paperGraphOnlySel = selObjs.images.length === 1 &&
+                !!selObjs.images[0]?.graphData &&
+                selObjs.strokes.length === 0 &&
+                selObjs.texts.length === 0 &&
+                selObjs.equations.length === 0 &&
+                selObjs.fills.length === 0;
+              if (textOnlySel || paperGraphOnlySel) {
                 corners.push(
                   [b.x + b.w / 2, b.y],
                   [b.x + b.w / 2, b.y + b.h],
@@ -15602,6 +16445,63 @@
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 ctx.fillText(`${deg >= 0 ? '+' : ''}${deg}°`, rx + 14 / z + pillW / 2, ry + 0.5);
+              }
+            }
+
+            // Graph-exclusive top-right badges (Edit Lock & Snap Lock beside Object Lock & Delete)
+            const singleGraphObj = (selObjs.images.length === 1 &&
+              !!selObjs.images[0]?.graphData &&
+              selObjs.strokes.length === 0 &&
+              selObjs.texts.length === 0 &&
+              selObjs.equations.length === 0 &&
+              selObjs.fills.length === 0) ? selObjs.images[0] : null;
+            if (singleGraphObj) {
+              const bsG = 18 / z;
+              const isEditLocked = !!singleGraphObj.graphData.editLocked;
+              const gy = b.y - 14 / z;
+
+              // Edit Lock badge (left of Object Lock)
+              const elx = b.x + b.w - 34 / z;
+              ctx.fillStyle = isEditLocked ? '#f59e0b' : '#1e293b';
+              ctx.strokeStyle = isEditLocked ? '#fde68a' : '#64748b';
+              ctx.lineWidth = 1.3 / z;
+              ctx.beginPath();
+              ctx.arc(elx, gy, bsG / 2, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              // Pencil icon (+ slash when edit-locked)
+              ctx.strokeStyle = isEditLocked ? '#0f172a' : '#e2e8f0';
+              ctx.lineWidth = 1.4 / z;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(elx - 3.0 / z, gy + 3.0 / z);
+              ctx.lineTo(elx + 2.8 / z, gy - 2.8 / z);
+              ctx.stroke();
+              if (isEditLocked) {
+                ctx.beginPath();
+                ctx.moveTo(elx - 3.8 / z, gy - 3.4 / z);
+                ctx.lineTo(elx + 3.8 / z, gy + 3.4 / z);
+                ctx.stroke();
+              }
+
+              // Interactive axis intersection (0,0) drag handle when unlocked & edit-unlocked
+              if (!isSelLocked && !isEditLocked && typeof getGraphOriginCanvasPos === 'function') {
+                const org = getGraphOriginCanvasPos(singleGraphObj);
+                if (org && org.inBounds) {
+                  ctx.save();
+                  ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+                  ctx.strokeStyle = '#38bdf8';
+                  ctx.lineWidth = 1.8 / z;
+                  ctx.beginPath();
+                  ctx.arc(org.ox, org.oy, 6.8 / z, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.stroke();
+                  ctx.fillStyle = '#38bdf8';
+                  ctx.beginPath();
+                  ctx.arc(org.ox, org.oy, 2.1 / z, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.restore();
+                }
               }
             }
 
@@ -15677,15 +16577,20 @@
             ctx.strokeRect(rx, ry, rw, rh);
             ctx.restore();
           } else if (activePointer.mode === 'lasso-select' && activePointer.points.length > 1) {
+            const poly = activePointer.points;
             ctx.save();
+            if (poly.length >= 3 && typeof collectLassoItems === 'function') {
+              const liveItems = collectLassoItems(getActiveLayer(page), poly, false);
+              drawHighlightItems(getActiveLayer(page), liveItems, z, '#38bdf8', 'rgba(56, 189, 248, 0.10)');
+            }
             ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
             ctx.strokeStyle = '#38bdf8';
+            ctx.setLineDash([]);
             ctx.lineWidth = 1.5 / z;
-            ctx.setLineDash([5 / z, 3 / z]);
             ctx.beginPath();
-            ctx.moveTo(activePointer.points[0].x, activePointer.points[0].y);
-            for (let i = 1; i < activePointer.points.length; i++) {
-              ctx.lineTo(activePointer.points[i].x, activePointer.points[i].y);
+            ctx.moveTo(poly[0].x, poly[0].y);
+            for (let i = 1; i < poly.length; i++) {
+              ctx.lineTo(poly[i].x, poly[i].y);
             }
             ctx.closePath();
             ctx.fill();
@@ -15942,7 +16847,17 @@
               const icx = obj.x + obj.w / 2, icy = obj.y + obj.h / 2;
               ctx.translate(icx, icy); ctx.rotate(obj.rotation); ctx.translate(-icx, -icy);
             }
-            if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, obj.x, obj.y, obj.w, obj.h);
+            if (obj.graphData && typeof renderGraphToCanvas === 'function') {
+              ctx.save();
+              ctx.translate(obj.x, obj.y);
+              ctx.beginPath();
+              ctx.rect(0, 0, obj.w, obj.h);
+              ctx.clip();
+              renderGraphToCanvas({ width: obj.w, height: obj.h, getContext: () => ctx }, obj.graphData, { skipClear: true });
+              ctx.restore();
+            } else if (im && im.complete && im.naturalWidth > 0) {
+              ctx.drawImage(im, obj.x, obj.y, obj.w, obj.h);
+            }
             ctx.restore();
           } else if (kind === 'text') {
             ctx.save();
@@ -15960,6 +16875,7 @@
                 const ecx = obj.x + obj.w / 2, ecy = obj.y + obj.h / 2;
                 ctx.translate(ecx, ecy); ctx.rotate(obj.rotation); ctx.translate(-ecx, -ecy);
               }
+              drawObjectBg(ctx, obj.x, obj.y, obj.w, obj.h, obj.bgColor, obj.bgOpacity, 4, 4);
               ctx.drawImage(im, obj.x, obj.y, obj.w, obj.h);
               ctx.restore();
             }
@@ -17033,7 +17949,7 @@
             const hitScale = isInfinite ? state.zoom : 1;
 
             // 1. Check active selection handles (Delete badge, resize handles, or drag-move)
-            const isShiftMulti = e.shiftKey && state.selectMode !== 'lasso';
+            const isShiftMulti = e.shiftKey;
             if (!isShiftMulti && state.selection && state.selection.pageIdx === pageIdx && state.selection.items.length > 0) {
               const b = getSelectionBounds(page);
               if (b) {
@@ -17046,6 +17962,67 @@
                 if (Math.hypot(pt.x - (b.x + b.w + 14 / hitScale), pt.y - (b.y - 14 / hitScale)) <= 11 / hitScale) {
                   deleteCurrentSelection();
                   return;
+                }
+                // Graph-exclusive corner badges (Edit Lock & Snap Lock)
+                const objsGraphCheck = getSelectedObjects(page);
+                const selGraph = (objsGraphCheck.images.length === 1 &&
+                  !!objsGraphCheck.images[0]?.graphData &&
+                  objsGraphCheck.strokes.length === 0 &&
+                  objsGraphCheck.texts.length === 0 &&
+                  objsGraphCheck.equations.length === 0 &&
+                  objsGraphCheck.fills.length === 0) ? objsGraphCheck.images[0] : null;
+                if (selGraph) {
+                  // Edit Lock toggle
+                  if (Math.hypot(pt.x - (b.x + b.w - 34 / hitScale), pt.y - (b.y - 14 / hitScale)) <= 11 / hitScale) {
+                    pushUndoSnapshot();
+                    selGraph.graphData.editLocked = !selGraph.graphData.editLocked;
+                    scheduleSave();
+                    renderSinglePage(pageIdx);
+                    showToast(selGraph.graphData.editLocked ? 'Graph editing locked (move & resize still enabled)' : 'Graph editing unlocked');
+                    return;
+                  }
+                  // Direct canvas interactions (only when object unlocked AND edit-unlocked)
+                  if (!selGraph.locked && !selGraph.graphData.editLocked) {
+                    // 1) Axis intersection (0,0) drag to pan axes directly on canvas
+                    if (typeof getGraphOriginCanvasPos === 'function') {
+                      const org = getGraphOriginCanvasPos(selGraph);
+                      if (org && org.inBounds && Math.hypot(pt.x - org.ox, pt.y - org.oy) <= 13 / hitScale) {
+                        pushUndoSnapshot();
+                        const _ox0 = Number(selGraph.graphData.xMin), _ox1 = Number(selGraph.graphData.xMax);
+                        const _oy0 = Number(selGraph.graphData.yMin), _oy1 = Number(selGraph.graphData.yMax);
+                        const _fr = {
+                          c: Math.round(((0 - _ox0) / (_ox1 - _ox0)) * org.pm.minorCols),
+                          r: Math.round(((_oy1 - 0) / (_oy1 - _oy0)) * org.pm.minorRows)
+                        };
+                        selGraph._frozenGridOrigin = _fr;
+                        activePointer = {
+                          id: e.pointerId,
+                          mode: 'graph-pan-origin',
+                          pageIdx,
+                          img: selGraph,
+                          gd: selGraph.graphData,
+                          pm: org.pm,
+                          frozen: _fr,
+                          origXMin: _ox0,
+                          origXMax: _ox1,
+                          origYMin: _oy0,
+                          origYMax: _oy1,
+                          startX: pt.x,
+                          startY: pt.y
+                        };
+                        renderSinglePage(pageIdx);
+                        return;
+                      }
+                    }
+                    // 2) Click on Scale Note label to edit scale inline
+                    if (typeof getGraphScaleBoxCanvasRect === 'function') {
+                      const sb = getGraphScaleBoxCanvasRect(selGraph, canvas.getContext('2d'));
+                      if (sb && pt.x >= sb.bx && pt.x <= sb.bx + sb.bw && pt.y >= sb.by && pt.y <= sb.by + sb.bh) {
+                        openInlineGraphScaleEditor(pageIdx, selGraph, e.clientX, e.clientY);
+                        return;
+                      }
+                    }
+                  }
                 }
                 const lockInfoPd = getSelectionLockState(page);
                 if (!lockInfoPd.allLocked) {
@@ -17063,7 +18040,7 @@
                       cy: rcy,
                       startAng: Math.atan2(pt.y - rcy, pt.x - rcx),
                       lastDelta: 0,
-                      origStrokes: unlocked(objs.strokes).map(s => ({ ref: s, points: s.points.map(p => ({ ...p })), geoCenter: s.geoCenter ? { ...s.geoCenter } : null })),
+                      origStrokes: unlocked(objs.strokes).map(s => ({ ref: s, points: s.points.map(p => ({ ...p })), geoCenter: s.geoCenter ? { ...s.geoCenter } : null, splineControlPoints: s.splineControlPoints ? s.splineControlPoints.map(p => ({ ...p })) : null })),
                       origDims: unlocked(objs.dims).map(d => ({ ref: d, orig: { ...d } })),
                       origTexts: unlocked(objs.texts).map(t => ({ ref: t, x: t.x, y: t.y, w: t.w || t._w || 60, h: t.h || t._h || 24, rotation: t.rotation || 0 })),
                       origEqs: unlocked(objs.equations).map(eq => ({ ref: eq, x: eq.x, y: eq.y, w: eq.w, h: eq.h, rotation: eq.rotation || 0 })),
@@ -17085,7 +18062,13 @@
                     { name: 'bl', x: b.x, y: b.y + b.h, ax: b.x + b.w, ay: b.y },
                     { name: 'br', x: b.x + b.w, y: b.y + b.h, ax: b.x, ay: b.y }
                   ];
-                  if (textOnlyNow) {
+                  const paperGraphOnlyNow = objsNow.images.length === 1 &&
+                    !!objsNow.images[0]?.graphData &&
+                    objsNow.strokes.length === 0 &&
+                    objsNow.texts.length === 0 &&
+                    objsNow.equations.length === 0 &&
+                    objsNow.fills.length === 0;
+                  if (textOnlyNow || paperGraphOnlyNow) {
                     corners.push(
                       { name: 'tm', x: b.x + b.w / 2, y: b.y, ax: b.x, ay: b.y + b.h },
                       { name: 'bm', x: b.x + b.w / 2, y: b.y + b.h, ax: b.x, ay: b.y },
@@ -17106,12 +18089,36 @@
                       ay: hitCorner.ay,
                       origW: Math.max(16, Math.abs(hitCorner.x - hitCorner.ax)),
                       origH: Math.max(16, Math.abs(hitCorner.y - hitCorner.ay)),
-                      origStrokes: unlocked(objs.strokes).map(s => ({ ref: s, width: s.width, points: s.points.map(p => ({ ...p })), geoCenter: s.geoCenter ? { ...s.geoCenter } : null, geoRadius: s.geoRadius })),
+                      origStrokes: unlocked(objs.strokes).map(s => ({ ref: s, width: s.width, points: s.points.map(p => ({ ...p })), geoCenter: s.geoCenter ? { ...s.geoCenter } : null, geoRadius: s.geoRadius, splineControlPoints: s.splineControlPoints ? s.splineControlPoints.map(p => ({ ...p })) : null })),
                       origDims: unlocked(objs.dims).map(d => ({ ref: d, orig: { ...d } })),
                       origTexts: unlocked(objs.texts).map(t => ({ ref: t, x: t.x, y: t.y, w: t.w || t._w || 160, h: t.h || t._h || 40, fontSize: t.fontSize })),
                       origEqs: unlocked(objs.equations).map(eq => ({ ref: eq, x: eq.x, y: eq.y, w: eq.w, h: eq.h, fontSize: eq.fontSize || 26 })),
                       origFills: unlocked(objs.fills).map(fl => ({ ref: fl, x: fl.x, y: fl.y, w: fl.w, h: fl.h })),
-                      origImgs: unlocked(objs.images).map(im => ({ ref: im, x: im.x, y: im.y, w: im.w, h: im.h }))
+                      origImgs: unlocked(objs.images).map(im => ({ ref: im, x: im.x, y: im.y, w: im.w, h: im.h })),
+                      origPaper: (paperGraphOnlyNow && (hitCorner.name === 'tm' || hitCorner.name === 'bm' || hitCorner.name === 'lm' || hitCorner.name === 'rm')) ? (() => {
+                        const im = objsNow.images[0];
+                        const gd = im.graphData;
+                        const pm = getGraphPaperMetrics(im.w, im.h, im.x, im.y, gd);
+                        return {
+                          img: im,
+                          gd,
+                          origCols: pm.minorCols,
+                          origRows: pm.minorRows,
+                          origCell: pm.cell,
+                          origXMin: Number(gd.xMin),
+                          origXMax: Number(gd.xMax),
+                          origYMin: Number(gd.yMin),
+                          origYMax: Number(gd.yMax),
+                          uPerSqX: (Number(gd.xMax) - Number(gd.xMin)) / pm.minorCols,
+                          uPerSqY: (Number(gd.yMax) - Number(gd.yMin)) / pm.minorRows,
+                          origX: pm.plotL,
+                          origY: pm.plotT,
+                          origW: pm.plotW,
+                          origH: pm.plotH,
+                          startX: pt.x,
+                          startY: pt.y
+                        };
+                      })() : null
                     };
                     return;
                   }
@@ -17132,7 +18139,7 @@
                       startClientY: e.clientY,
                       dragThreshold: (e.pointerType === 'pen' || e.pointerType === 'touch') ? 9 : 5,
                       dragging: false,
-                      origStrokes: mvStrokes.map(s => ({ ref: s, points: s.points.map(p => ({ ...p })), geoCenter: s.geoCenter ? { ...s.geoCenter } : null })),
+                      origStrokes: mvStrokes.map(s => ({ ref: s, points: s.points.map(p => ({ ...p })), geoCenter: s.geoCenter ? { ...s.geoCenter } : null, splineControlPoints: s.splineControlPoints ? s.splineControlPoints.map(p => ({ ...p })) : null })),
                       origTexts: unlocked(objs.texts).map(t => ({ ref: t, x: t.x, y: t.y })),
                       origEqs: unlocked(objs.equations).map(eq => ({ ref: eq, x: eq.x, y: eq.y })),
                       origFills: unlocked(objs.fills).map(fl => ({ ref: fl, x: fl.x, y: fl.y })),
@@ -17145,11 +18152,11 @@
               }
             }
 
-            // 2. Lasso selection
+            // 2. Lasso Selection: always start loop immediately (single click selects nothing)
             if (state.selectMode === 'lasso') {
-              clearSelection();
+              if (!e.shiftKey) clearSelection();
               renderBasePageToLiveCache(pageIdx, false);
-              activePointer = { id: e.pointerId, mode: 'lasso-select', pageIdx, points: [pt], hasCache: true };
+              activePointer = { id: e.pointerId, mode: 'lasso-select', pageIdx, points: [pt], additive: !!e.shiftKey, hasCache: true };
               return;
             }
 
@@ -17230,7 +18237,11 @@
                 updateSelectionBar();
               } else {
                 renderBasePageToLiveCache(pageIdx, false);
-                activePointer = { id: e.pointerId, mode: 'box-select', pageIdx, startX: pt.x, startY: pt.y, curX: pt.x, curY: pt.y, additive: true, hasCache: true };
+                if (state.selectMode === 'lasso') {
+                  activePointer = { id: e.pointerId, mode: 'lasso-select', pageIdx, points: [pt], additive: true, hasCache: true };
+                } else {
+                  activePointer = { id: e.pointerId, mode: 'box-select', pageIdx, startX: pt.x, startY: pt.y, curX: pt.x, curY: pt.y, additive: true, hasCache: true };
+                }
               }
             } else if (picked) {
               state.selection = { pageIdx, items: [picked] };
@@ -17251,7 +18262,7 @@
                 startClientY: e.clientY,
                 dragThreshold: (e.pointerType === 'pen' || e.pointerType === 'touch') ? 9 : 5,
                 dragging: false,
-                origStrokes: objs.strokes.map(s => ({ ref: s, points: s.points.map(p => ({ ...p })), geoCenter: s.geoCenter ? { ...s.geoCenter } : null })),
+                origStrokes: objs.strokes.map(s => ({ ref: s, points: s.points.map(p => ({ ...p })), geoCenter: s.geoCenter ? { ...s.geoCenter } : null, splineControlPoints: s.splineControlPoints ? s.splineControlPoints.map(p => ({ ...p })) : null })),
                 origTexts: objs.texts.map(t => ({ ref: t, x: t.x, y: t.y })),
                 origEqs: objs.equations.map(eq => ({ ref: eq, x: eq.x, y: eq.y })),
                 origFills: objs.fills.map(fl => ({ ref: fl, x: fl.x, y: fl.y })),
@@ -17261,7 +18272,11 @@
             } else {
               clearSelection();
               renderBasePageToLiveCache(pageIdx, false);
-              activePointer = { id: e.pointerId, mode: 'box-select', pageIdx, startX: pt.x, startY: pt.y, curX: pt.x, curY: pt.y, additive: false, hasCache: true };
+              if (state.selectMode === 'lasso') {
+                activePointer = { id: e.pointerId, mode: 'lasso-select', pageIdx, points: [pt], additive: false, hasCache: true };
+              } else {
+                activePointer = { id: e.pointerId, mode: 'box-select', pageIdx, startX: pt.x, startY: pt.y, curX: pt.x, curY: pt.y, additive: false, hasCache: true };
+              }
             }
             renderActiveView();
             return;
@@ -17314,6 +18329,7 @@
               const curveStrokes = new Map();
               const arrowMap = new Map();
               const vertexItems = [];
+              const splineItems = [];
               for (const m of moveList) {
                 const st = strokeMap.get(m.strokeId);
                 if (!st || !st.points) continue;
@@ -17337,6 +18353,13 @@
                     if (m.idx === 'arrow-start') entry.moveStart = true;
                     if (m.idx === 'arrow-end') entry.moveEnd = true;
                   }
+                } else if (m.mode === 'spline-pt' && st.splineControlPoints && st.splineControlPoints[m.idx]) {
+                  splineItems.push({
+                    stroke: st,
+                    idx: m.idx,
+                    origX: st.splineControlPoints[m.idx].x,
+                    origY: st.splineControlPoints[m.idx].y
+                  });
                 } else if (st.points[m.idx]) {
                   vertexItems.push({
                     stroke: st,
@@ -17394,6 +18417,7 @@
                 dragging: false,
                 origAnchor: { x: hit.node.x, y: hit.node.y },
                 vertexItems,
+                splineItems,
                 arrowItems: arrowItemsArr,
                 curveItems: Array.from(curveStrokes.values()),
                 extRays,
@@ -18037,6 +19061,7 @@
               (activePointer.curveItems || []).forEach(c => addEdit(c.stroke));
               (activePointer.arrowItems || []).forEach(a => addEdit(a.stroke));
               (activePointer.vertexItems || []).forEach(v => addEdit(v.stroke));
+              (activePointer.splineItems || []).forEach(sp => addEdit(sp.stroke));
               activePointer.editStrokes = editList;
               activePointer.hasNodeCache = editList.length > 0;
               if (activePointer.hasNodeCache) {
@@ -18135,6 +19160,22 @@
                 st.points[st.points.length - 1].y = v.origY + dy;
               }
               st._bbox = null;
+            }
+            if (activePointer.splineItems && activePointer.splineItems.length > 0) {
+              const dirtySplines = new Set();
+              for (const sp of activePointer.splineItems) {
+                const st = sp.stroke;
+                if (st.splineControlPoints && st.splineControlPoints[sp.idx]) {
+                  st.splineControlPoints[sp.idx].x = sp.origX + dx;
+                  st.splineControlPoints[sp.idx].y = sp.origY + dy;
+                  dirtySplines.add(st);
+                }
+              }
+              for (const st of dirtySplines) {
+                const resampled = sampleCatmullRomSpline(st.splineControlPoints, 20);
+                st.points = resampled.map(p => ({ x: p.x, y: p.y, p: 0.5 }));
+                st._bbox = null;
+              }
             }
             if (Math.hypot(dx, dy) > 0.1) activePointer.didMove = true;
             if (!activePointer.nodeRaf) {
@@ -18573,9 +19614,41 @@
                   }
                   return t0 <= t1;
                 };
-                const rectMatch = (ox0, oy0, ox1, oy1) => isCrossing
-                  ? (ox0 <= rx2 && ox1 >= rx && oy0 <= ry2 && oy1 >= ry)
-                  : (ox0 >= rx && ox1 <= rx2 && oy0 >= ry && oy1 <= ry2);
+                const rectMatch = (ox0, oy0, ox1, oy1, rot = 0) => {
+                  const r = rot || 0;
+                  if (!r) {
+                    return isCrossing
+                      ? (ox0 <= rx2 && ox1 >= rx && oy0 <= ry2 && oy1 >= ry)
+                      : (ox0 >= rx && ox1 <= rx2 && oy0 >= ry && oy1 <= ry2);
+                  }
+                  const cx = (ox0 + ox1) / 2, cy = (oy0 + oy1) / 2;
+                  const hw = (ox1 - ox0) / 2, hh = (oy1 - oy0) / 2;
+                  const cos = Math.cos(r), sin = Math.sin(r);
+                  const corners = [
+                    { x: cx + (-hw) * cos - (-hh) * sin, y: cy + (-hw) * sin + (-hh) * cos },
+                    { x: cx + hw * cos - (-hh) * sin, y: cy + hw * sin + (-hh) * cos },
+                    { x: cx + hw * cos - hh * sin, y: cy + hw * sin + hh * cos },
+                    { x: cx + (-hw) * cos - hh * sin, y: cy + (-hw) * sin + hh * cos },
+                  ];
+                  if (!isCrossing) {
+                    return corners.every(c => c.x >= rx && c.x <= rx2 && c.y >= ry && c.y <= ry2);
+                  }
+                  // Any rotated corner inside marquee
+                  if (corners.some(c => c.x >= rx && c.x <= rx2 && c.y >= ry && c.y <= ry2)) return true;
+                  // Any rotated edge intersects marquee
+                  for (let i = 0; i < 4; i++) {
+                    const a = corners[i], b = corners[(i + 1) % 4];
+                    if (segHit(a.x, a.y, b.x, b.y)) return true;
+                  }
+                  // Any marquee corner inside rotated OBB
+                  const ic = Math.cos(-r), is = Math.sin(-r);
+                  for (const [mx, my] of [[rx, ry], [rx2, ry], [rx2, ry2], [rx, ry2]]) {
+                    const dx = mx - cx, dy = my - cy;
+                    const lx = dx * ic - dy * is, ly = dx * is + dy * ic;
+                    if (Math.abs(lx) <= hw && Math.abs(ly) <= hh) return true;
+                  }
+                  return false;
+                };
                 mctx.lineCap = 'round';
                 mctx.lineJoin = 'round';
                 for (const st of (liveL.strokes || [])) {
@@ -18615,17 +19688,28 @@
                   mctx.fillStyle = hlFill;
                   mctx.strokeStyle = hlStroke;
                   mctx.lineWidth = 1.6 / z;
-                  const hb = (bx, by, bw, bh) => {
-                    mctx.fillRect(bx - 2 / z, by - 2 / z, bw + 4 / z, bh + 4 / z);
-                    mctx.strokeRect(bx - 2 / z, by - 2 / z, bw + 4 / z, bh + 4 / z);
+                  const hb = (bx, by, bw, bh, rot = 0) => {
+                    const pad = 2 / z;
+                    if (rot) {
+                      const cx = bx + bw / 2, cy = by + bh / 2;
+                      mctx.save();
+                      mctx.translate(cx, cy);
+                      mctx.rotate(rot);
+                      mctx.fillRect(-bw / 2 - pad, -bh / 2 - pad, bw + pad * 2, bh + pad * 2);
+                      mctx.strokeRect(-bw / 2 - pad, -bh / 2 - pad, bw + pad * 2, bh + pad * 2);
+                      mctx.restore();
+                    } else {
+                      mctx.fillRect(bx - pad, by - pad, bw + pad * 2, bh + pad * 2);
+                      mctx.strokeRect(bx - pad, by - pad, bw + pad * 2, bh + pad * 2);
+                    }
                   };
                   for (const t of (liveL.texts || [])) {
                     const tw = t._w || t.w || 60, th = t._h || t.h || 24;
-                    if (rectMatch(t.x, t.y, t.x + tw, t.y + th)) hb(t.x, t.y, tw, th);
+                    if (rectMatch(t.x, t.y, t.x + tw, t.y + th, t.rotation || 0)) hb(t.x, t.y, tw, th, t.rotation || 0);
                   }
-                  for (const eq of (liveL.equations || [])) if (rectMatch(eq.x, eq.y, eq.x + eq.w, eq.y + eq.h)) hb(eq.x, eq.y, eq.w, eq.h);
-                  for (const im of (liveL.images || [])) if (rectMatch(im.x, im.y, im.x + im.w, im.y + im.h)) hb(im.x, im.y, im.w, im.h);
-                  for (const fl of (liveL.fills || [])) if (rectMatch(fl.x, fl.y, fl.x + fl.w, fl.y + fl.h)) hb(fl.x, fl.y, fl.w, fl.h);
+                  for (const eq of (liveL.equations || [])) if (rectMatch(eq.x, eq.y, eq.x + eq.w, eq.y + eq.h, eq.rotation || 0)) hb(eq.x, eq.y, eq.w, eq.h, eq.rotation || 0);
+                  for (const im of (liveL.images || [])) if (rectMatch(im.x, im.y, im.x + im.w, im.y + im.h, im.rotation || 0)) hb(im.x, im.y, im.w, im.h, im.rotation || 0);
+                  for (const fl of (liveL.fills || [])) if (rectMatch(fl.x, fl.y, fl.x + fl.w, fl.y + fl.h, fl.rotation || 0)) hb(fl.x, fl.y, fl.w, fl.h, fl.rotation || 0);
                   for (const d of (liveL.dims || [])) {
                     const db = getDimBBox(d);
                     if (rectMatch(db.x0, db.y0, db.x1, db.y1)) hb(db.x0, db.y0, db.x1 - db.x0, db.y1 - db.y0);
@@ -18701,6 +19785,11 @@
               }
               if (o.geoCenter) {
                 o.ref.geoCenter = rotatePointAround(o.geoCenter.x, o.geoCenter.y, ap.cx, ap.cy, cosA, sinA);
+              }
+              if (o.splineControlPoints && o.ref.splineControlPoints) {
+                for (let i = 0; i < o.splineControlPoints.length; i++) {
+                  o.ref.splineControlPoints[i] = rotatePointAround(o.splineControlPoints[i].x, o.splineControlPoints[i].y, ap.cx, ap.cy, cosA, sinA);
+                }
               }
               o.ref._bbox = null;
             });
@@ -18897,6 +19986,12 @@
               if (o.geoCenter) {
                 o.ref.geoCenter = { x: o.geoCenter.x + dx, y: o.geoCenter.y + dy };
               }
+              if (o.splineControlPoints && o.ref.splineControlPoints) {
+                for (let i = 0; i < o.splineControlPoints.length; i++) {
+                  o.ref.splineControlPoints[i].x = o.splineControlPoints[i].x + dx;
+                  o.ref.splineControlPoints[i].y = o.splineControlPoints[i].y + dy;
+                }
+              }
               o.ref._bbox = null;
             });
             activePointer.origTexts.forEach(o => { o.ref.x = o.x + dx; o.ref.y = o.y + dy; });
@@ -18921,8 +20016,116 @@
             } else {
               scheduleSelPageRender(activePointer.pageIdx);
             }
+          } else if (activePointer.mode === 'graph-pan-origin') {
+            const ap = activePointer;
+            const gd = ap.gd;
+            const pm = ap.pm;
+            const origXSpan = ap.origXMax - ap.origXMin;
+            const origYSpan = ap.origYMax - ap.origYMin;
+            const dxMath = -((pt.x - ap.startX) / pm.plotW) * origXSpan;
+            const dyMath = ((pt.y - ap.startY) / pm.plotH) * origYSpan;
+            let nextXMin = ap.origXMin + dxMath;
+            let nextXMax = ap.origXMax + dxMath;
+            let nextYMin = ap.origYMin + dyMath;
+            let nextYMax = ap.origYMax + dyMath;
+
+            // Snap smoothly onto the EXACT frozen red 10-square lines (zero background jump!)
+            const fr = ap.frozen || { c: 0, r: 0 };
+            const minorStepX = origXSpan / pm.minorCols;
+            const minorStepY = origYSpan / pm.minorRows;
+            const majorStepX = minorStepX * 10;
+            const majorStepY = minorStepY * 10;
+            if (majorStepX > 0) {
+              const curSqX = (0 - nextXMin) / minorStepX;
+              const nearMajSqX = fr.c + Math.round((curSqX - fr.c) / 10) * 10;
+              const errMajX = (curSqX - nearMajSqX) * minorStepX;
+              if (Math.abs(errMajX) <= majorStepX * 0.30) {
+                nextXMin += errMajX; nextXMax += errMajX;
+              } else {
+                const errMinX = (curSqX - Math.round(curSqX)) * minorStepX;
+                nextXMin += errMinX; nextXMax += errMinX;
+              }
+            }
+            if (majorStepY > 0) {
+              const curSqY = (nextYMax - 0) / minorStepY;
+              const nearMajSqY = fr.r + Math.round((curSqY - fr.r) / 10) * 10;
+              const errMajY = (curSqY - nearMajSqY) * minorStepY;
+              if (Math.abs(errMajY) <= majorStepY * 0.30) {
+                nextYMin -= errMajY; nextYMax -= errMajY;
+              } else {
+                const errMinY = (curSqY - Math.round(curSqY)) * minorStepY;
+                nextYMin -= errMinY; nextYMax -= errMinY;
+              }
+            }
+            gd.xMin = nextXMin;
+            gd.xMax = nextXMax;
+            gd.yMin = nextYMin;
+            gd.yMax = nextYMax;
+            geoSnapCache = null;
+            renderSinglePage(ap.pageIdx);
+            return;
           } else if (activePointer.mode === 'sel-resize') {
             const ap = activePointer;
+            if (ap.origPaper) {
+              const op = ap.origPaper;
+              const im = op.img;
+              const gd = op.gd;
+              let nextCols = op.origCols;
+              let nextRows = op.origRows;
+              let nextX = op.origX;
+              let nextY = op.origY;
+              let nextW = op.origW;
+              let nextH = op.origH;
+              let nextXMin = op.origXMin;
+              let nextXMax = op.origXMax;
+              let nextYMin = op.origYMin;
+              let nextYMax = op.origYMax;
+
+              if (ap.corner === 'rm') {
+                const dSq = Math.round((pt.x - op.startX) / op.origCell);
+                const clampedDSq = Math.max(6 - op.origCols, Math.min(200 - op.origCols, dSq));
+                nextCols = op.origCols + clampedDSq;
+                nextW = nextCols * op.origCell;
+                nextXMax = op.origXMax + clampedDSq * op.uPerSqX;
+              } else if (ap.corner === 'lm') {
+                const dSq = Math.round((pt.x - op.startX) / op.origCell);
+                const clampedDSq = Math.min(op.origCols - 6, Math.max(op.origCols - 200, dSq));
+                nextCols = op.origCols - clampedDSq;
+                nextW = nextCols * op.origCell;
+                // Keep right edge & origin (0,0) locked at their exact absolute canvas X!
+                nextX = (op.origX + op.origW) - nextW;
+                nextXMin = op.origXMin + clampedDSq * op.uPerSqX;
+              } else if (ap.corner === 'bm') {
+                const dSq = Math.round((pt.y - op.startY) / op.origCell);
+                const clampedDSq = Math.max(6 - op.origRows, Math.min(200 - op.origRows, dSq));
+                nextRows = op.origRows + clampedDSq;
+                nextH = nextRows * op.origCell;
+                nextYMin = op.origYMin - clampedDSq * op.uPerSqY;
+              } else if (ap.corner === 'tm') {
+                const dSq = Math.round((pt.y - op.startY) / op.origCell);
+                const clampedDSq = Math.min(op.origRows - 6, Math.max(op.origRows - 200, dSq));
+                nextRows = op.origRows - clampedDSq;
+                nextH = nextRows * op.origCell;
+                // Keep bottom edge & origin (0,0) locked at their exact absolute canvas Y!
+                nextY = (op.origY + op.origH) - nextH;
+                nextYMax = op.origYMax - clampedDSq * op.uPerSqY;
+              }
+
+              im.x = nextX;
+              im.y = nextY;
+              im.w = Math.max(24, nextW);
+              im.h = Math.max(24, nextH);
+              gd.paperCols = nextCols;
+              gd.paperRows = nextRows;
+              gd.xMin = nextXMin;
+              gd.xMax = nextXMax;
+              gd.yMin = nextYMin;
+              gd.yMax = nextYMax;
+              geoSnapCache = null;
+              // Real-time ruler-style redraw of squares, axes & curves!
+              renderSinglePage(ap.pageIdx);
+              return;
+            }
             const rawW = ap.corner.includes('r') ? (pt.x - ap.ax) : (ap.ax - pt.x);
             const rawH = ap.corner.includes('b') ? (pt.y - ap.ay) : (ap.ay - pt.y);
             const textOnly = ap.origTexts.length > 0 &&
@@ -18954,6 +20157,12 @@
               if (o.geoCenter) {
                 o.ref.geoCenter = { x: ap.ax + (o.geoCenter.x - ap.ax) * sx, y: ap.ay + (o.geoCenter.y - ap.ay) * sy };
                 if (typeof o.geoRadius === 'number') o.ref.geoRadius = o.geoRadius * su;
+              }
+              if (o.splineControlPoints && o.ref.splineControlPoints) {
+                for (let i = 0; i < o.splineControlPoints.length; i++) {
+                  o.ref.splineControlPoints[i].x = ap.ax + (o.splineControlPoints[i].x - ap.ax) * sx;
+                  o.ref.splineControlPoints[i].y = ap.ay + (o.splineControlPoints[i].y - ap.ay) * sy;
+                }
               }
               o.ref.width = Math.max(0.8, o.width * su);
               o.ref._bbox = null;
@@ -19307,9 +20516,38 @@
               }
               return t0 <= t1;
             };
-            const rectMatch = (x0, y0, x1, y1) => isCrossing
-              ? (x0 <= rx2 && x1 >= rx && y0 <= ry2 && y1 >= ry)
-              : (x0 >= rx && x1 <= rx2 && y0 >= ry && y1 <= ry2);
+            const rectMatch = (x0, y0, x1, y1, rot = 0) => {
+              const r = rot || 0;
+              if (!r) {
+                return isCrossing
+                  ? (x0 <= rx2 && x1 >= rx && y0 <= ry2 && y1 >= ry)
+                  : (x0 >= rx && x1 <= rx2 && y0 >= ry && y1 <= ry2);
+              }
+              const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+              const hw = (x1 - x0) / 2, hh = (y1 - y0) / 2;
+              const cos = Math.cos(r), sin = Math.sin(r);
+              const corners = [
+                { x: cx + (-hw) * cos - (-hh) * sin, y: cy + (-hw) * sin + (-hh) * cos },
+                { x: cx + hw * cos - (-hh) * sin, y: cy + hw * sin + (-hh) * cos },
+                { x: cx + hw * cos - hh * sin, y: cy + hw * sin + hh * cos },
+                { x: cx + (-hw) * cos - hh * sin, y: cy + (-hw) * sin + hh * cos },
+              ];
+              if (!isCrossing) {
+                return corners.every(c => c.x >= rx && c.x <= rx2 && c.y >= ry && c.y <= ry2);
+              }
+              if (corners.some(c => c.x >= rx && c.x <= rx2 && c.y >= ry && c.y <= ry2)) return true;
+              for (let i = 0; i < 4; i++) {
+                const a = corners[i], b = corners[(i + 1) % 4];
+                if (segIntersectsBox(a.x, a.y, b.x, b.y)) return true;
+              }
+              const ic = Math.cos(-r), is = Math.sin(-r);
+              for (const [mx, my] of [[rx, ry], [rx2, ry], [rx2, ry2], [rx, ry2]]) {
+                const dx = mx - cx, dy = my - cy;
+                const lx = dx * ic - dy * is, ly = dx * is + dy * ic;
+                if (Math.abs(lx) <= hw && Math.abs(ly) <= hh) return true;
+              }
+              return false;
+            };
             const items = [];
             for (const st of (layer.strokes || [])) {
               const pts = st.points || [];
@@ -19335,16 +20573,16 @@
             }
             for (const t of (layer.texts || [])) {
               const tw = t._w || t.w || 60, th = t._h || t.h || 24;
-              if (rectMatch(t.x, t.y, t.x + tw, t.y + th)) items.push({ kind: 'text', id: t.id });
+              if (rectMatch(t.x, t.y, t.x + tw, t.y + th, t.rotation || 0)) items.push({ kind: 'text', id: t.id });
             }
             for (const eq of (layer.equations || [])) {
-              if (rectMatch(eq.x, eq.y, eq.x + eq.w, eq.y + eq.h)) items.push({ kind: 'eq', id: eq.id });
+              if (rectMatch(eq.x, eq.y, eq.x + eq.w, eq.y + eq.h, eq.rotation || 0)) items.push({ kind: 'eq', id: eq.id });
             }
             for (const im of (layer.images || [])) {
-              if (rectMatch(im.x, im.y, im.x + im.w, im.y + im.h)) items.push({ kind: 'image', id: im.id });
+              if (rectMatch(im.x, im.y, im.x + im.w, im.y + im.h, im.rotation || 0)) items.push({ kind: 'image', id: im.id });
             }
             for (const fl of (layer.fills || [])) {
-              if (rectMatch(fl.x, fl.y, fl.x + fl.w, fl.y + fl.h)) items.push({ kind: 'fill', id: fl.id });
+              if (rectMatch(fl.x, fl.y, fl.x + fl.w, fl.y + fl.h, fl.rotation || 0)) items.push({ kind: 'fill', id: fl.id });
             }
             for (const d of (layer.dims || [])) {
               const b = getDimBBox(d);
@@ -19357,7 +20595,15 @@
                 }
               }
             } else {
+              if (activePointer.additive && state.selection && state.selection.pageIdx === activePointer.pageIdx) {
+              const merged = [...state.selection.items];
+              for (const it of items) {
+                if (!merged.some(m => m.kind === it.kind && m.id === it.id)) merged.push(it);
+              }
+              state.selection = merged.length ? { pageIdx: activePointer.pageIdx, items: merged } : null;
+            } else {
               state.selection = items.length ? { pageIdx: activePointer.pageIdx, items } : null;
+            }
             }
             updateSelectionBar();
             activePointer = null;
@@ -19368,29 +20614,9 @@
           if (activePointer.mode === 'lasso-select' && page) {
             const layer = getActiveLayer(page);
             const poly = activePointer.points;
-            const items = [];
-            if (poly.length >= 3) {
-              for (const st of (layer.strokes || [])) {
-                if (st.points.some(p => pointInPolygon(p.x, p.y, poly))) items.push({ kind: 'stroke', id: st.id });
-              }
-              for (const t of (layer.texts || [])) {
-                const cx = t.x + (t._w || 60) / 2, cy = t.y + (t._h || 24) / 2;
-                if (pointInPolygon(cx, cy, poly)) items.push({ kind: 'text', id: t.id });
-              }
-              for (const eq of (layer.equations || [])) {
-                if (pointInPolygon(eq.x + eq.w / 2, eq.y + eq.h / 2, poly)) items.push({ kind: 'eq', id: eq.id });
-              }
-              for (const im of (layer.images || [])) {
-                if (pointInPolygon(im.x + im.w / 2, im.y + im.h / 2, poly)) items.push({ kind: 'image', id: im.id });
-              }
-              for (const fl of (layer.fills || [])) {
-                if (pointInPolygon(fl.x + fl.w / 2, fl.y + fl.h / 2, poly)) items.push({ kind: 'fill', id: fl.id });
-              }
-              for (const d of (layer.dims || [])) {
-                const b = getDimBBox(d);
-                if (pointInPolygon((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, poly)) items.push({ kind: 'dim', id: d.id });
-              }
-            }
+            const items = (poly.length >= 3 && typeof collectLassoItems === 'function')
+              ? collectLassoItems(layer, poly, false)
+              : [];
             state.selection = items.length ? { pageIdx: activePointer.pageIdx, items } : null;
             updateSelectionBar();
             activePointer = null;
@@ -19454,7 +20680,28 @@
             renderSinglePage(activePointer.pageIdx);
             if (activePointer.didAltCopy) updateSelectionBar();
           }
+          if (activePointer.mode === 'graph-pan-origin') {
+            if (activePointer.img) activePointer.img._frozenGridOrigin = null;
+            geoSnapCache = null;
+            renderSinglePage(activePointer.pageIdx);
+          }
           if (activePointer.mode === 'sel-resize') {
+            if (activePointer.origPaper) {
+              const op = activePointer.origPaper;
+              const im = op.img;
+              const gd = op.gd;
+              const aspect = Math.max(0.25, Math.min(4, im.w / Math.max(1, im.h)));
+              const off = document.createElement('canvas');
+              const baseLong = Math.max(640, Math.min(1600, Math.round(Math.max(im.w, im.h) * 2)));
+              if (aspect >= 1) { off.width = baseLong; off.height = Math.round(baseLong / aspect); }
+              else { off.height = baseLong; off.width = Math.round(baseLong * aspect); }
+              renderGraphToCanvas(off, gd);
+              const dataUrl = off.toDataURL('image/png');
+              im.src = dataUrl;
+              imageCache.delete(dataUrl);
+              getCachedImage(dataUrl);
+              geoSnapCache = null;
+            }
             renderSinglePage(activePointer.pageIdx);
             updateSelectionBar();
           }
@@ -19564,6 +20811,10 @@
               im.graphData && pt.x >= im.x && pt.x <= im.x + im.w && pt.y >= im.y && pt.y <= im.y + im.h
             );
             if (hitGraph) {
+              if (hitGraph.locked || hitGraph.graphData?.editLocked) {
+                showToast('Graph editing is locked');
+                return;
+              }
               openGraphModal(pageIdx, hitGraph);
               return;
             }
@@ -19789,10 +21040,16 @@
         el.textFontSelect.value = fontFamily;
         el.textSizeInput.value = fontSize;
         el.textColorInput.value = color;
+        const bgCol = existing?.bgColor || '#0f172a';
+        const bgPct = existing?.bgColor ? Math.round((existing.bgOpacity ?? 0) * 100) : 0;
+        if (el.textBgColorInput) el.textBgColorInput.value = bgCol;
+        if (el.textBgOpacityInput) el.textBgOpacityInput.value = bgPct;
+        if (el.textBgOpacityVal) el.textBgOpacityVal.textContent = bgPct > 0 ? bgPct + '%' : 'Off';
         el.textEditorInput.value = existing ? existing.text : '';
         el.textEditorInput.style.fontFamily = fontFamily;
         el.textEditorInput.style.fontSize = (fontSize * state.zoom) + 'px';
         el.textEditorInput.style.color = color;
+        el.textEditorInput.style.backgroundColor = bgPct > 0 ? hexToRgba(bgCol, bgPct / 100) : 'transparent';
         el.textEditorInput.style.padding = `${2 * state.zoom}px ${4 * state.zoom}px`;
 
         if (canvas) {
@@ -19813,9 +21070,45 @@
         }
 
         el.textEditorBox.classList.add('open');
+        clampTextEditorBar();
         if (existing) renderSinglePage(pageIdx);
         setTimeout(() => el.textEditorInput.focus(), 20);
       }
+
+      function clampTextEditorBar() {
+        const box = el.textEditorBox;
+        const bar = box ? box.querySelector('.floating-editor-bar') : null;
+        if (!box || !bar || !box.classList.contains('open')) return;
+        bar.style.left = '0px';
+        bar.style.top = 'auto';
+        bar.style.bottom = 'calc(100% + 8px)';
+        bar.style.flexWrap = 'nowrap';
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const margin = 8;
+        let barRect = bar.getBoundingClientRect();
+        if (barRect.width > vw - margin * 2) {
+          bar.style.flexWrap = 'wrap';
+          barRect = bar.getBoundingClientRect();
+        }
+        const boxRect = box.getBoundingClientRect();
+        // Horizontal clamp so the topbar never clips off left or right edge
+        let targetLeft = boxRect.left;
+        if (targetLeft + barRect.width > vw - margin) targetLeft = vw - margin - barRect.width;
+        if (targetLeft < margin) targetLeft = margin;
+        bar.style.left = Math.round(targetLeft - boxRect.left) + 'px';
+        // Vertical flip below text box if placing above would clip behind top edge
+        if (boxRect.top - barRect.height - 8 < 56) {
+          bar.style.bottom = 'auto';
+          bar.style.top = 'calc(100% + 8px)';
+          const flippedRect = bar.getBoundingClientRect();
+          if (flippedRect.bottom > vh - margin) {
+            const shiftUp = Math.max(0, flippedRect.bottom - (vh - margin));
+            bar.style.top = Math.round(boxRect.height + 8 - shiftUp) + 'px';
+          }
+        }
+      }
+      window.addEventListener('resize', clampTextEditorBar);
 
       function commitTextEditor() {
         if (!state.editingTextCtx) return;
@@ -19844,14 +21137,19 @@
         const fontFamily = el.textFontSelect.value;
         const fontSize = Math.max(8, Math.min(120, parseInt(el.textSizeInput.value, 10) || 20));
         const color = el.textColorInput.value;
+        const bgPct = Math.max(0, Math.min(100, parseInt(el.textBgOpacityInput?.value, 10) || 0));
+        const bgColor = bgPct > 0 ? (el.textBgColorInput?.value || '#0f172a') : null;
+        const bgOpacity = bgPct / 100;
 
         if (existing) {
           existing.text = textVal;
           existing.fontFamily = fontFamily;
           existing.fontSize = fontSize;
           existing.color = color;
+          existing.bgColor = bgColor;
+          existing.bgOpacity = bgOpacity;
         } else {
-          layer.texts.push({ id: uid('txt'), x: wx, y: wy, w, h, text: textVal, fontFamily, fontSize, color });
+          layer.texts.push({ id: uid('txt'), x: wx, y: wy, w, h, text: textVal, fontFamily, fontSize, color, bgColor, bgOpacity });
         }
         scheduleSave();
         renderActiveView();
@@ -19864,6 +21162,23 @@
         const fs = Math.max(8, Math.min(120, parseInt(el.textSizeInput.value, 10) || 20));
         el.textEditorInput.style.fontSize = (fs * state.zoom) + 'px';
       });
+      function syncTextEditorBgPreview() {
+        const pct = Math.max(0, Math.min(100, parseInt(el.textBgOpacityInput?.value, 10) || 0));
+        const col = el.textBgColorInput?.value || '#0f172a';
+        if (el.textBgOpacityVal) el.textBgOpacityVal.textContent = pct > 0 ? pct + '%' : 'Off';
+        el.textEditorInput.style.backgroundColor = pct > 0 ? hexToRgba(col, pct / 100) : 'transparent';
+      }
+      if (el.textBgColorInput) {
+        el.textBgColorInput.addEventListener('input', () => {
+          if (el.textBgOpacityInput && (parseInt(el.textBgOpacityInput.value, 10) || 0) === 0) {
+            el.textBgOpacityInput.value = '80';
+          }
+          syncTextEditorBgPreview();
+        });
+      }
+      if (el.textBgOpacityInput) {
+        el.textBgOpacityInput.addEventListener('input', syncTextEditorBgPreview);
+      }
       el.textColorInput.addEventListener('input', () => {
         el.textEditorInput.style.color = el.textColorInput.value;
       });
@@ -19902,10 +21217,54 @@
         return { dataUrl: 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg))), w, h };
       }
 
+      function wrapBareLatexLinebreaks(tex) {
+        if (!tex || tex.indexOf('\\\\') === -1) return tex;
+        let envDepth = 0;
+        let braceDepth = 0;
+        let hasTopLinebreak = false;
+        let hasTopAmp = false;
+        for (let i = 0; i < tex.length; i++) {
+          const ch = tex[i];
+          if (ch === '\\') {
+            if (tex.startsWith('\\begin{', i)) {
+              envDepth++;
+              const closeIdx = tex.indexOf('}', i + 7);
+              if (closeIdx !== -1) i = closeIdx;
+              continue;
+            }
+            if (tex.startsWith('\\end{', i)) {
+              envDepth = Math.max(0, envDepth - 1);
+              const closeIdx = tex.indexOf('}', i + 5);
+              if (closeIdx !== -1) i = closeIdx;
+              continue;
+            }
+            if (tex[i + 1] === '\\') {
+              if (envDepth === 0 && braceDepth === 0) hasTopLinebreak = true;
+              i++;
+              continue;
+            }
+            // Skip escaped single char like \& or \{ or \}
+            if (i + 1 < tex.length) {
+              const next = tex[i + 1];
+              if (!/[a-zA-Z]/.test(next)) i++;
+            }
+            continue;
+          }
+          if (ch === '{') { braceDepth++; continue; }
+          if (ch === '}') { braceDepth = Math.max(0, braceDepth - 1); continue; }
+          if (ch === '&' && envDepth === 0 && braceDepth === 0) hasTopAmp = true;
+        }
+        if (!hasTopLinebreak) return tex;
+        return hasTopAmp
+          ? `\\begin{aligned}${tex}\\end{aligned}`
+          : `\\begin{gathered}${tex}\\end{gathered}`;
+      }
+
       function latexToSvgDataUrl(latex, color, fontSize) {
         if (window.MathJax && typeof window.MathJax.tex2svg === 'function') {
           try {
-            const wrapper = window.MathJax.tex2svg(latex, { display: true });
+            const renderTex = wrapBareLatexLinebreaks(latex);
+            const wrapper = window.MathJax.tex2svg(renderTex, { display: true });
             const svgEl = wrapper.querySelector('svg');
             if (svgEl) {
               svgEl.setAttribute('color', color);
@@ -19961,6 +21320,11 @@
         state.editingLatexCtx = { pageIdx, wx: existing ? existing.x : wx, wy: existing ? existing.y : wy, existing };
         el.latexSizeInput.value = existing ? existing.fontSize : 26;
         el.latexColorInput.value = existing ? existing.color : '#f1f5f9';
+        const lBgCol = existing?.bgColor || '#0f172a';
+        const lBgPct = existing?.bgColor ? Math.round((existing.bgOpacity ?? 0) * 100) : 0;
+        if (el.latexBgColorInput) el.latexBgColorInput.value = lBgCol;
+        if (el.latexBgOpacityInput) el.latexBgOpacityInput.value = lBgPct;
+        if (el.latexBgOpacityVal) el.latexBgOpacityVal.textContent = lBgPct > 0 ? lBgPct + '%' : 'Off';
         el.latexEditorInput.value = existing ? existing.latex : '';
         if (typeof updateLatexHighlight === 'function') updateLatexHighlight();
         if (typeof hideLatexSuggestions === 'function') hideLatexSuggestions();
@@ -19971,6 +21335,22 @@
         el.latexEditorBox.style.top = Math.min(Math.max(60, window.innerHeight - targetH - 12), Math.max(60, clientY)) + 'px';
         el.latexEditorBox.classList.add('open');
         setTimeout(() => el.latexEditorInput.focus(), 20);
+      }
+
+      if (el.latexBgColorInput) {
+        el.latexBgColorInput.addEventListener('input', () => {
+          if (el.latexBgOpacityInput && (parseInt(el.latexBgOpacityInput.value, 10) || 0) === 0) {
+            el.latexBgOpacityInput.value = '80';
+          }
+          const pct = Math.max(0, Math.min(100, parseInt(el.latexBgOpacityInput?.value, 10) || 0));
+          if (el.latexBgOpacityVal) el.latexBgOpacityVal.textContent = pct > 0 ? pct + '%' : 'Off';
+        });
+      }
+      if (el.latexBgOpacityInput) {
+        el.latexBgOpacityInput.addEventListener('input', () => {
+          const pct = Math.max(0, Math.min(100, parseInt(el.latexBgOpacityInput?.value, 10) || 0));
+          if (el.latexBgOpacityVal) el.latexBgOpacityVal.textContent = pct > 0 ? pct + '%' : 'Off';
+        });
       }
 
       function closeLatexEditor() {
@@ -20003,6 +21383,9 @@
 
         const fontSize = Math.max(14, Math.min(72, parseInt(el.latexSizeInput.value, 10) || 26));
         const color = el.latexColorInput.value;
+        const bgPct = Math.max(0, Math.min(100, parseInt(el.latexBgOpacityInput?.value, 10) || 0));
+        const bgColor = bgPct > 0 ? (el.latexBgColorInput?.value || '#0f172a') : null;
+        const bgOpacity = bgPct / 100;
         const rendered = latexToSvgDataUrl(latex, color, fontSize);
 
         pushUndoSnapshot();
@@ -20010,6 +21393,8 @@
           existing.latex = latex;
           existing.fontSize = fontSize;
           existing.color = color;
+          existing.bgColor = bgColor;
+          existing.bgOpacity = bgOpacity;
           existing.svgDataUrl = rendered.dataUrl;
           existing.w = rendered.w;
           existing.h = rendered.h;
@@ -20021,6 +21406,8 @@
             latex,
             fontSize,
             color,
+            bgColor,
+            bgOpacity,
             svgDataUrl: rendered.dataUrl,
             w: rendered.w,
             h: rendered.h
@@ -20867,8 +22254,7 @@
           for (const entry of sortedObjs) {
             const { kind, obj } = entry;
             if (kind === 'image') {
-              const loaded = getCachedImage(obj.src);
-              if (loaded && loaded.complete && loaded.naturalWidth > 0) {
+              if (obj.graphData && typeof renderGraphToCanvas === 'function') {
                 ctx.save();
                 if (obj.rotation) {
                   const icx = obj.x + obj.w / 2, icy = obj.y + obj.h / 2;
@@ -20876,13 +22262,38 @@
                   ctx.rotate(obj.rotation);
                   ctx.translate(-icx, -icy);
                 }
-                ctx.drawImage(loaded, obj.x, obj.y, obj.w, obj.h);
+                ctx.translate(obj.x, obj.y);
+                ctx.beginPath();
+                ctx.rect(0, 0, obj.w, obj.h);
+                ctx.clip();
+                renderGraphToCanvas({ width: obj.w, height: obj.h, getContext: () => ctx }, obj.graphData, { skipClear: true });
                 ctx.restore();
+              } else {
+                const loaded = getCachedImage(obj.src);
+                if (loaded && loaded.complete && loaded.naturalWidth > 0) {
+                  ctx.save();
+                  if (obj.rotation) {
+                    const icx = obj.x + obj.w / 2, icy = obj.y + obj.h / 2;
+                    ctx.translate(icx, icy);
+                    ctx.rotate(obj.rotation);
+                    ctx.translate(-icx, -icy);
+                  }
+                  ctx.drawImage(loaded, obj.x, obj.y, obj.w, obj.h);
+                  ctx.restore();
+                }
               }
             } else if (kind === 'fill') {
               drawFillObject(ctx, obj);
             } else if (kind === 'text') {
+              ctx.save();
+              if (obj.rotation) {
+                const tcx = obj.x + (obj.w || obj._w || 60) / 2, tcy = obj.y + (obj.h || obj._h || 24) / 2;
+                ctx.translate(tcx, tcy);
+                ctx.rotate(obj.rotation);
+                ctx.translate(-tcx, -tcy);
+              }
               drawTextObject(ctx, obj);
+              ctx.restore();
             } else if (kind === 'eq') {
               const loaded = getCachedImage(obj.svgDataUrl);
               if (loaded && loaded.complete && loaded.naturalWidth > 0) {
@@ -20893,6 +22304,7 @@
                   ctx.rotate(obj.rotation);
                   ctx.translate(-ecx, -ecy);
                 }
+                drawObjectBg(ctx, obj.x, obj.y, obj.w, obj.h, obj.bgColor, obj.bgOpacity, 4, 4);
                 ctx.drawImage(loaded, obj.x, obj.y, obj.w, obj.h);
                 ctx.restore();
               }
