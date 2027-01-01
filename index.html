@@ -7024,26 +7024,55 @@
       }
 
       let pendingSaveNote = null;
-      async function flushPendingSave() {
-        if (!pendingSaveNote) return;
-        const note = pendingSaveNote;
-        pendingSaveNote = null;
-        clearTimeout(state.saveTimer);
-        state.saveTimer = null;
+      let saveInFlight = false;
+      let saveListTimer = null;
+      let lastSavePopupAt = 0;
+      let savePopupHideTimer = null;
+      const SAVE_POPUP_INTERVAL_MS = 5000;
+
+      function maybeShowSavePopup() {
+        if (!el.saveStatus) return;
+        const now = Date.now();
+        if (now - lastSavePopupAt < SAVE_POPUP_INTERVAL_MS) return;
+        lastSavePopupAt = now;
         el.saveStatus.textContent = 'Saving…';
         el.saveStatus.classList.add('saving');
-        if (state.fsRootHandle && state.activeFileHandle) {
-          try {
-            await writeNoteToFileHandle(state.activeFileHandle, note);
-          } catch (err) {
-            console.error(err);
-            showToast('Could not write to local file.');
+        clearTimeout(savePopupHideTimer);
+        savePopupHideTimer = setTimeout(() => {
+          el.saveStatus.classList.remove('saving');
+        }, 900);
+      }
+
+      async function flushPendingSave() {
+        if (!pendingSaveNote) return;
+        if (saveInFlight) return;
+        saveInFlight = true;
+        try {
+          while (pendingSaveNote) {
+            const note = pendingSaveNote;
+            pendingSaveNote = null;
+            clearTimeout(state.saveTimer);
+            state.saveTimer = null;
+            if (state.fsRootHandle && state.activeFileHandle) {
+              try {
+                await writeNoteToFileHandle(state.activeFileHandle, note);
+              } catch (err) {
+                console.error(err);
+                showToast('Could not write to local file.');
+              }
+            } else {
+              await dbPutNote(note);
+            }
           }
-        } else {
-          await dbPutNote(note);
+        } finally {
+          saveInFlight = false;
         }
-        el.saveStatus.classList.remove('saving');
-        if (!state.fsRootHandle) renderNotesList();
+        if (!state.fsRootHandle) {
+          clearTimeout(saveListTimer);
+          saveListTimer = setTimeout(() => {
+            if (!state.fsRootHandle) renderNotesList();
+          }, 1200);
+        }
       }
 
       function scheduleSave() {
@@ -7051,10 +7080,9 @@
         if (!note) return;
         note.updatedAt = Date.now();
         pendingSaveNote = note;
-        clearTimeout(state.saveTimer);
-        state.saveTimer = setTimeout(() => {
-          flushPendingSave();
-        }, 4000);
+        maybeShowSavePopup();
+        // Save immediately (coalescing overlapping async writes via saveInFlight loop)
+        flushPendingSave();
       }
 
       function isMobileOrTablet() {
@@ -7076,6 +7104,10 @@
           if (typeof captureActiveReadingPosition === 'function') captureActiveReadingPosition();
           if (pendingSaveNote) flushPendingSave();
         }
+      });
+      window.addEventListener('pagehide', () => {
+        if (typeof captureActiveReadingPosition === 'function') captureActiveReadingPosition();
+        if (pendingSaveNote) flushPendingSave();
       });
 
       // =====================================================================
@@ -19543,11 +19575,13 @@
             };
             const d = Math.max(3, hl.width * (isInfinite ? state.zoom : 1));
             el.penCursor.style.display = 'block';
-            el.penCursor.style.left = e.clientX + 'px';
-            el.penCursor.style.top = e.clientY + 'px';
+            el.penCursor.style.left = '0px';
+            el.penCursor.style.top = '0px';
+            el.penCursor.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`;
             el.penCursor.style.width = d + 'px';
             el.penCursor.style.height = d + 'px';
             el.penCursor.style.background = hl.color;
+            el.penCursor._sig = '';
             el.penCursor.style.opacity = String(hl.opacity ?? 0.8);
             el.penCursor.style.borderRadius = '3px';
             el.penSizeHud.style.display = 'block';
@@ -19574,11 +19608,15 @@
             };
             const d = Math.max(3, pen.width * (isInfinite ? state.zoom : 1));
             el.penCursor.style.display = 'block';
-            el.penCursor.style.left = e.clientX + 'px';
-            el.penCursor.style.top = e.clientY + 'px';
+            el.penCursor.style.left = '0px';
+            el.penCursor.style.top = '0px';
+            el.penCursor.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`;
             el.penCursor.style.width = d + 'px';
             el.penCursor.style.height = d + 'px';
             el.penCursor.style.background = pen.color;
+            el.penCursor.style.opacity = '1';
+            el.penCursor.style.borderRadius = '50%';
+            el.penCursor._sig = '';
             el.penSizeHud.style.display = 'block';
             el.penSizeHud.style.left = (e.clientX + Math.max(24, d / 2 + 14)) + 'px';
             el.penSizeHud.style.top = (e.clientY - 12) + 'px';
@@ -19605,11 +19643,13 @@
               };
               const d = Math.max(3, pen.width * (isInfinite ? state.zoom : 1));
               el.penCursor.style.display = 'block';
-              el.penCursor.style.left = e.clientX + 'px';
-              el.penCursor.style.top = e.clientY + 'px';
+              el.penCursor.style.left = '0px';
+              el.penCursor.style.top = '0px';
+              el.penCursor.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`;
               el.penCursor.style.width = d + 'px';
               el.penCursor.style.height = d + 'px';
               el.penCursor.style.background = pen.color;
+              el.penCursor._sig = '';
               el.penCursor.style.opacity = isHLResize ? String(pen.opacity ?? 0.8) : '1';
               el.penCursor.style.borderRadius = isHLResize ? '3px' : '50%';
               el.penSizeHud.style.display = 'block';
@@ -20764,11 +20804,13 @@
             const zCur = note?.mode === 'infinite' ? state.zoom : 1;
             const d = Math.max(3, hl.width * zCur);
             el.penCursor.style.display = 'block';
-            el.penCursor.style.left = activePointer.clientX + 'px';
-            el.penCursor.style.top = activePointer.clientY + 'px';
+            el.penCursor.style.left = '0px';
+            el.penCursor.style.top = '0px';
+            el.penCursor.style.transform = `translate3d(${activePointer.clientX}px, ${activePointer.clientY}px, 0) translate(-50%, -50%)`;
             el.penCursor.style.width = d + 'px';
             el.penCursor.style.height = d + 'px';
             el.penCursor.style.background = hl.color;
+            el.penCursor._sig = '';
             el.penCursor.style.opacity = String(hl.opacity ?? 0.8);
             el.penCursor.style.borderRadius = '3px';
             el.penSizeHud.style.display = 'block';
@@ -20794,11 +20836,15 @@
               const zCur = note?.mode === 'infinite' ? state.zoom : 1;
               const d = Math.max(3, pen.width * zCur);
               el.penCursor.style.display = 'block';
-              el.penCursor.style.left = activePointer.clientX + 'px';
-              el.penCursor.style.top = activePointer.clientY + 'px';
+              el.penCursor.style.left = '0px';
+              el.penCursor.style.top = '0px';
+              el.penCursor.style.transform = `translate3d(${activePointer.clientX}px, ${activePointer.clientY}px, 0) translate(-50%, -50%)`;
               el.penCursor.style.width = d + 'px';
               el.penCursor.style.height = d + 'px';
               el.penCursor.style.background = pen.color;
+              el.penCursor.style.opacity = '1';
+              el.penCursor.style.borderRadius = '50%';
+              el.penCursor._sig = '';
               el.penSizeHud.style.display = 'block';
               el.penSizeHud.style.left = (activePointer.clientX + Math.max(24, d / 2 + 14)) + 'px';
               el.penSizeHud.style.top = (activePointer.clientY - 12) + 'px';
@@ -20819,11 +20865,13 @@
             const zCur = note?.mode === 'infinite' ? state.zoom : 1;
             const d = Math.max(3, nextW * zCur);
             el.penCursor.style.display = 'block';
-            el.penCursor.style.left = activePointer.clientX + 'px';
-            el.penCursor.style.top = activePointer.clientY + 'px';
+            el.penCursor.style.left = '0px';
+            el.penCursor.style.top = '0px';
+            el.penCursor.style.transform = `translate3d(${activePointer.clientX}px, ${activePointer.clientY}px, 0) translate(-50%, -50%)`;
             el.penCursor.style.width = d + 'px';
             el.penCursor.style.height = d + 'px';
             el.penCursor.style.background = activePointer.pen.color;
+            el.penCursor._sig = '';
             el.penCursor.style.opacity = activePointer.isHL ? String(activePointer.pen.opacity ?? 0.8) : '1';
             el.penCursor.style.borderRadius = activePointer.isHL ? '3px' : '50%';
             el.penSizeHud.style.display = 'block';
@@ -20856,6 +20904,8 @@
                 pc._sig = sig;
               }
               if (pc.style.display !== 'block') pc.style.display = 'block';
+              if (pc.style.left !== '0px') pc.style.left = '0px';
+              if (pc.style.top !== '0px') pc.style.top = '0px';
               pc.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`;
             }
             if (el.eraserCursor.style.display !== 'none') el.eraserCursor.style.display = 'none';
@@ -22488,6 +22538,7 @@
 
           if (activePointer.mode === 'hl-ctrl-switch') {
             el.penSizeHud.style.display = 'none';
+            el.penCursor._sig = '';
             dbSetSetting('highlighter', state.highlighter);
             updateToolbarUI();
             activePointer = null;
@@ -22496,6 +22547,7 @@
 
           if (activePointer.mode === 'pen-ctrl-switch') {
             el.penSizeHud.style.display = 'none';
+            el.penCursor._sig = '';
             updateToolbarUI();
             activePointer = null;
             return;
