@@ -6439,14 +6439,25 @@
 
       // Cache for loaded HTMLImageElement objects (by image id or template dataUrl)
       const imageCache = new Map();
+      const IMAGE_CACHE_MAX = 150;
 
       function getCachedImage(src) {
         if (!src) return null;
-        if (imageCache.has(src)) return imageCache.get(src);
+        if (imageCache.has(src)) {
+          const hit = imageCache.get(src);
+          // Refresh insertion order for lightweight LRU eviction
+          imageCache.delete(src);
+          imageCache.set(src, hit);
+          return hit;
+        }
         const img = new Image();
         img.onload = () => renderActiveView();
         img.src = src;
         imageCache.set(src, img);
+        if (imageCache.size > IMAGE_CACHE_MAX) {
+          const oldestKey = imageCache.keys().next().value;
+          if (oldestKey !== undefined) imageCache.delete(oldestKey);
+        }
         return img;
       }
 
@@ -11768,13 +11779,14 @@
       function findTrimTarget(page, activeLayer, pt, maxDist) {
         if (!activeLayer || !activeLayer.strokes || activeLayer.strokes.length === 0) return null;
         let best = null;
-        let bestDist = maxDist;
+        let bestDist = Infinity;
         for (let si = activeLayer.strokes.length - 1; si >= 0; si--) {
           const st = activeLayer.strokes[si];
           if (st.locked || !st.points || st.points.length < 2) continue;
           const pts = getClosedStrokePoints(st);
+          const strokeTol = maxDist + (st.width || 2) * 0.5;
           const bb = getStrokeBBox(st);
-          if (bb && (pt.x < bb.x - maxDist || pt.x > bb.x + bb.w + maxDist || pt.y < bb.y - maxDist || pt.y > bb.y + bb.h + maxDist)) {
+          if (bb && (pt.x < bb.x - strokeTol || pt.x > bb.x + bb.w + strokeTol || pt.y < bb.y - strokeTol || pt.y > bb.y + bb.h + strokeTol)) {
             continue;
           }
           let cum = 0;
@@ -11786,7 +11798,7 @@
             const t = lenSq > 1e-8 ? Math.max(0, Math.min(1, ((pt.x - a.x) * dx + (pt.y - a.y) * dy) / lenSq)) : 0;
             const qx = a.x + t * dx, qy = a.y + t * dy;
             const d = Math.hypot(pt.x - qx, pt.y - qy);
-            if (d <= bestDist) {
+            if (d <= strokeTol && d < bestDist) {
               bestDist = d;
               best = { stroke: st, strokeIdx: si, sClick: cum + t * segLen };
             }
@@ -14232,12 +14244,35 @@
         await dbSetSetting('savedFolderHandle', dirHandle);
         updateFolderUI();
         await refreshFolderTree();
-        // Open first .goatnote file if any exists, otherwise keep/create empty state
-        const firstNote = findFirstNoteFile(state.fsTree);
-        if (firstNote) {
-          await openLocalFileNote(firstNote);
+        // Reopen the exact file last left open (if it still exists in this folder), otherwise fall back to first note
+        let lastFilePath = null;
+        try { lastFilePath = localStorage.getItem('goatnote_last_file_path'); } catch {}
+        const lastNoteNode = lastFilePath ? findNoteFileByPath(state.fsTree, lastFilePath) : null;
+        const targetNoteNode = lastNoteNode || findFirstNoteFile(state.fsTree);
+        if (targetNoteNode) {
+          if (targetNoteNode.path && targetNoteNode.path.includes('/')) {
+            const parts = targetNoteNode.path.split('/').slice(0, -1);
+            let cur = '';
+            for (const part of parts) {
+              cur = cur ? `${cur}/${part}` : part;
+              state.expandedDirs.add(cur);
+            }
+          }
+          await openLocalFileNote(targetNoteNode);
         }
         showToast(`Opened folder "${dirHandle.name}"`);
+      }
+
+      function findNoteFileByPath(node, targetPath) {
+        if (!node || !targetPath) return null;
+        for (const ch of node.children || []) {
+          if (ch.kind === 'file' && ch.path === targetPath) return ch;
+          if (ch.kind === 'directory') {
+            const found = findNoteFileByPath(ch, targetPath);
+            if (found) return found;
+          }
+        }
+        return null;
       }
 
       function findFirstNoteFile(node) {
@@ -14338,6 +14373,7 @@
         await writeNoteToFileHandle(fileHandle, note);
         state.activeFileHandle = fileHandle;
         state.activeFilePath = state.selectedDirPath ? `${state.selectedDirPath}/${fileName}` : fileName;
+        try { localStorage.setItem('goatnote_last_file_path', String(state.activeFilePath)); } catch {}
         state.expandedDirs.add(state.selectedDirPath);
         await refreshFolderTree();
       }
@@ -14463,6 +14499,7 @@
             if (state.activeFilePath === item.path) {
               state.activeFileHandle = newHandle;
               state.activeFilePath = newPath;
+              try { localStorage.setItem('goatnote_last_file_path', String(newPath)); } catch {}
               const note = getActiveNote();
               if (note) {
                 note.title = newName.replace(/\.(goatnote|inknote|json)$/i, '');
@@ -14998,7 +15035,13 @@
         if (emptyViewportEl) emptyViewportEl.style.display = 'none';
         if (btnClosePdfEl) btnClosePdfEl.style.display = 'inline-flex';
 
-        try { localStorage.setItem('goatnote_opening_note', String(note.id)); } catch {}
+        try {
+          localStorage.setItem('goatnote_opening_note', String(note.id));
+          localStorage.setItem('goatnote_last_note_id', String(note.id));
+          if (state.activeFilePath) {
+            localStorage.setItem('goatnote_last_file_path', String(state.activeFilePath));
+          }
+        } catch {}
         syncPdfPageNav(note, targetPageIdx);
         renderNotesList();
 
@@ -16552,7 +16595,7 @@
       function findTextLinkAtPoint(page, pt) {
         if (!page || !pt) return null;
         ensurePageLayers(page);
-        const meas = document.createElement('canvas').getContext('2d');
+        const meas = (window._sharedMeasCtx || (window._sharedMeasCtx = document.createElement('canvas').getContext('2d')));
         for (let li = page.layers.length - 1; li >= 0; li--) {
           const layer = page.layers[li];
           if (layer.visible === false || !layer.texts) continue;
@@ -17801,6 +17844,55 @@
         }
       }
 
+      function getSelectionBadgePositions(b, z, isInfinite, hasGraphEdit = false, pageW = null, pageH = null) {
+        const r = 11 / z;
+        const pad = 6 / z;
+        const gap = 24 / z;
+        let viewL, viewR, viewT, viewB;
+        if (isInfinite && el.infiniteContainer) {
+          const vw = el.infiniteContainer.clientWidth || window.innerWidth;
+          const vh = el.infiniteContainer.clientHeight || window.innerHeight;
+          viewL = (-state.panX) / z + pad;
+          viewR = (vw - state.panX) / z - pad;
+          viewT = (-state.panY) / z + pad;
+          viewB = (vh - state.panY) / z - pad;
+        } else {
+          const note = getActiveNote();
+          const w = pageW || (note && note.pageW) || 794;
+          const h = pageH || (note && note.pageH) || 1123;
+          viewL = pad;
+          viewR = w - pad;
+          viewT = 28 / z; // keep clear of top-right "Page X / Y" badge
+          viewB = h - pad;
+        }
+        // Vertical: default above, flip below if clipped at top, then clamp inside view
+        let y = b.y - 14 / z;
+        if (y - r < viewT) {
+          y = b.y + b.h + 16 / z;
+        }
+        if (viewB - viewT > 2 * r) {
+          y = Math.max(viewT + r, Math.min(viewB - r, y));
+        }
+        // Horizontal: shift whole badge cluster left or right to stay inside view
+        let delX = b.x + b.w + 14 / z;
+        let lockX = delX - gap;
+        let editX = lockX - gap;
+        const leftMost = hasGraphEdit ? editX : lockX;
+        if (delX + r > viewR) {
+          const shift = (delX + r) - viewR;
+          delX -= shift;
+          lockX -= shift;
+          editX -= shift;
+        }
+        if ((hasGraphEdit ? editX : lockX) - r < viewL) {
+          const shift = viewL - ((hasGraphEdit ? editX : lockX) - r);
+          delX += shift;
+          lockX += shift;
+          editX += shift;
+        }
+        return { y, delX, lockX, editX };
+      }
+
       function renderPageContent(ctx, note, page, logicalW, logicalH, isInfinite = false, pageIdx = 0, forExport = false, skipGeoInstruments = false, dirtyRect = null, skipOverlays = false) {
         ctx.save();
         ctx.imageSmoothingEnabled = true;
@@ -18436,10 +18528,11 @@
             if (singleGraphObj) {
               const bsG = 18 / z;
               const isEditLocked = !!singleGraphObj.graphData.editLocked;
-              const gy = b.y - 14 / z;
+              const bpG = getSelectionBadgePositions(b, z, isInfinite, true, logicalW, logicalH);
+              const gy = bpG.y;
 
               // Edit Lock badge (left of Object Lock)
-              const elx = b.x + b.w - 34 / z;
+              const elx = bpG.editX;
               ctx.fillStyle = isEditLocked ? '#f59e0b' : '#1e293b';
               ctx.strokeStyle = isEditLocked ? '#fde68a' : '#64748b';
               ctx.lineWidth = 1.3 / z;
@@ -18485,8 +18578,9 @@
 
             // Top-right lock/unlock badge (right beside delete × badge)
             const bs = 18 / z;
-            const lx = b.x + b.w - 10 / z;
-            const ly = b.y - 14 / z;
+            const bpSel = getSelectionBadgePositions(b, z, isInfinite, !!singleGraphObj, logicalW, logicalH);
+            const lx = bpSel.lockX;
+            const ly = bpSel.y;
             ctx.fillStyle = isSelLocked ? '#f59e0b' : '#1e293b';
             ctx.strokeStyle = isSelLocked ? '#fde68a' : '#64748b';
             ctx.lineWidth = 1.3 / z;
@@ -18510,9 +18604,9 @@
             }
             ctx.stroke();
 
-            // Top-right delete badge
-            const dx = b.x + b.w + 14 / z;
-            const dy = b.y - 14 / z;
+            // Delete badge (viewport-clamped on all 4 sides)
+            const dx = bpSel.delX;
+            const dy = bpSel.y;
             ctx.fillStyle = isSelLocked ? '#475569' : '#ef4444';
             ctx.beginPath();
             ctx.arc(dx, dy, bs / 2, 0, Math.PI * 2);
@@ -18600,6 +18694,8 @@
       }
 
       const liveCacheCanvas = document.createElement('canvas');
+      const selMoveCacheCanvas = document.createElement('canvas');
+      let selMoveCacheValid = false;
       const overlayCacheCanvas = document.createElement('canvas');
       let overlayCacheValid = false;
       let overlayCacheKey = '';
@@ -18789,6 +18885,132 @@
           drawStroke(ctx, editStrokes[i], true);
         }
         drawLiveOverlays(ctx, page, isInfinite, pageIdx, false);
+      }
+
+      function buildSelMoveBitmapCache(pageIdx, movingEntries) {
+        selMoveCacheValid = false;
+        const note = getActiveNote();
+        if (!note || !movingEntries || movingEntries.length === 0) return false;
+        const isInfinite = note.mode === 'infinite';
+        const canvas = isInfinite
+          ? el.infiniteCanvas
+          : el.pageScrollArea.querySelector(`canvas.draw-canvas[data-page-index="${pageIdx}"]`);
+        if (!canvas || canvas.width < 1 || canvas.height < 1) return false;
+        selMoveCacheCanvas.width = canvas.width;
+        selMoveCacheCanvas.height = canvas.height;
+        const mctx = selMoveCacheCanvas.getContext('2d');
+        mctx.setTransform(1, 0, 0, 1, 0, 0);
+        mctx.clearRect(0, 0, selMoveCacheCanvas.width, selMoveCacheCanvas.height);
+        const dpr = window.devicePixelRatio || 1;
+        if (isInfinite) {
+          mctx.setTransform(dpr * state.zoom, 0, 0, dpr * state.zoom, state.panX * dpr, state.panY * dpr);
+        } else {
+          const lw = parseFloat(canvas.dataset.logicalW);
+          const lh = parseFloat(canvas.dataset.logicalH);
+          const sx = lw > 0 ? canvas.width / lw : dpr * state.zoom;
+          const sy = lh > 0 ? canvas.height / lh : dpr * state.zoom;
+          mctx.setTransform(sx, 0, 0, sy, 0, 0);
+        }
+        mctx.imageSmoothingEnabled = true;
+        const zRender = isInfinite ? state.zoom : 1;
+        for (const entry of movingEntries) {
+          const { kind, obj } = entry;
+          if (kind === 'image') {
+            const im = getCachedImage(obj.src);
+            mctx.save();
+            if (obj.rotation) {
+              const icx = obj.x + obj.w / 2, icy = obj.y + obj.h / 2;
+              mctx.translate(icx, icy); mctx.rotate(obj.rotation); mctx.translate(-icx, -icy);
+            }
+            if (obj.graphData && typeof renderGraphToCanvas === 'function') {
+              mctx.save();
+              mctx.translate(obj.x, obj.y);
+              mctx.beginPath();
+              mctx.rect(0, 0, obj.w, obj.h);
+              mctx.clip();
+              renderGraphToCanvas({ width: obj.w, height: obj.h, getContext: () => mctx }, obj.graphData, { skipClear: true });
+              mctx.restore();
+            } else if (im && im.complete && im.naturalWidth > 0) {
+              mctx.drawImage(im, obj.x, obj.y, obj.w, obj.h);
+            }
+            mctx.restore();
+          } else if (kind === 'text') {
+            mctx.save();
+            if (obj.rotation) {
+              const tcx = obj.x + (obj.w || obj._w || 60) / 2, tcy = obj.y + (obj.h || obj._h || 24) / 2;
+              mctx.translate(tcx, tcy); mctx.rotate(obj.rotation); mctx.translate(-tcx, -tcy);
+            }
+            drawTextObject(mctx, obj);
+            mctx.restore();
+          } else if (kind === 'eq') {
+            const im = obj.svgDataUrl ? getCachedImage(obj.svgDataUrl) : null;
+            if (im && im.complete && im.naturalWidth > 0) {
+              mctx.save();
+              if (obj.rotation) {
+                const ecx = obj.x + obj.w / 2, ecy = obj.y + obj.h / 2;
+                mctx.translate(ecx, ecy); mctx.rotate(obj.rotation); mctx.translate(-ecx, -ecy);
+              }
+              drawObjectBg(mctx, obj.x, obj.y, obj.w, obj.h, obj.bgColor, obj.bgOpacity, 4, 4);
+              mctx.drawImage(im, obj.x, obj.y, obj.w, obj.h);
+              mctx.restore();
+            }
+          } else if (kind === 'fill') {
+            mctx.save();
+            if (obj.rotation) {
+              const fcx = obj.x + obj.w / 2, fcy = obj.y + obj.h / 2;
+              mctx.translate(fcx, fcy); mctx.rotate(obj.rotation); mctx.translate(-fcx, -fcy);
+            }
+            drawFillObject(mctx, obj);
+            mctx.restore();
+          } else if (kind === 'stroke') {
+            drawStroke(mctx, obj);
+          } else if (kind === 'dim') {
+            drawDimObject(mctx, obj, zRender);
+          }
+        }
+        selMoveCacheValid = true;
+        return true;
+      }
+
+      function renderSelMoveBitmapFromCache(pageIdx, dx, dy, origBounds) {
+        const note = getActiveNote();
+        if (!note) return;
+        const isInfinite = note.mode === 'infinite';
+        const canvas = isInfinite
+          ? el.infiniteCanvas
+          : el.pageScrollArea.querySelector(`canvas.draw-canvas[data-page-index="${pageIdx}"]`);
+        if (!canvas) return;
+        const dpr = window.devicePixelRatio || 1;
+        const ctx = canvas.getContext('2d');
+        const lw = parseFloat(canvas.dataset.logicalW);
+        const lh = parseFloat(canvas.dataset.logicalH);
+        const sx = isInfinite ? (dpr * state.zoom) : (lw > 0 ? canvas.width / lw : dpr * state.zoom);
+        const sy = isInfinite ? (dpr * state.zoom) : (lh > 0 ? canvas.height / lh : dpr * state.zoom);
+        const zRender = isInfinite ? state.zoom : 1;
+
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(liveCacheCanvas, 0, 0);
+        if (selMoveCacheValid) {
+          ctx.drawImage(selMoveCacheCanvas, dx * sx, dy * sy);
+        }
+        if (isInfinite) {
+          ctx.setTransform(dpr * state.zoom, 0, 0, dpr * state.zoom, state.panX * dpr, state.panY * dpr);
+        } else {
+          ctx.setTransform(sx, 0, 0, sy, 0, 0);
+        }
+        if (origBounds) {
+          ctx.save();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.5 / zRender;
+          ctx.setLineDash([6 / zRender, 4 / zRender]);
+          ctx.strokeRect(origBounds.x + dx, origBounds.y + dy, origBounds.w, origBounds.h);
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+        const page = isInfinite ? note.pages[0] : note.pages[pageIdx];
+        if (page && state.geoSnapPoint) {
+          drawGeoSnapIndicator(ctx, state.geoSnapPoint, zRender);
+        }
       }
 
       function renderSelMoveFromCache(pageIdx, movingEntries) {
@@ -20021,17 +20243,7 @@
             if (!isShiftMulti && state.selection && state.selection.pageIdx === pageIdx && state.selection.items.length > 0) {
               const b = getSelectionBounds(page);
               if (b) {
-                // Top-right lock/unlock badge (right beside delete × badge)
-                if (Math.hypot(pt.x - (b.x + b.w - 10 / hitScale), pt.y - (b.y - 14 / hitScale)) <= 11 / hitScale) {
-                  toggleSelectionLock();
-                  return;
-                }
-                // Top-right delete badge
-                if (Math.hypot(pt.x - (b.x + b.w + 14 / hitScale), pt.y - (b.y - 14 / hitScale)) <= 11 / hitScale) {
-                  deleteCurrentSelection();
-                  return;
-                }
-                // Graph-exclusive corner badges (Edit Lock & Snap Lock)
+                // Check graph-only selection first so badge cluster width (2 vs 3 badges) matches rendering exactly
                 const objsGraphCheck = getSelectedObjects(page);
                 const selGraph = (objsGraphCheck.images.length === 1 &&
                   !!objsGraphCheck.images[0]?.graphData &&
@@ -20039,9 +20251,23 @@
                   objsGraphCheck.texts.length === 0 &&
                   objsGraphCheck.equations.length === 0 &&
                   objsGraphCheck.fills.length === 0) ? objsGraphCheck.images[0] : null;
+                const bpHit = (typeof getSelectionBadgePositions === 'function')
+                  ? getSelectionBadgePositions(b, hitScale, isInfinite, !!selGraph, parseFloat(canvas.dataset.logicalW) || null, parseFloat(canvas.dataset.logicalH) || null)
+                  : { y: b.y - 14 / hitScale, delX: b.x + b.w + 14 / hitScale, lockX: b.x + b.w - 10 / hitScale, editX: b.x + b.w - 34 / hitScale };
+                // Lock/unlock badge (viewport-clamped on all 4 sides)
+                if (Math.hypot(pt.x - bpHit.lockX, pt.y - bpHit.y) <= 11 / hitScale) {
+                  toggleSelectionLock();
+                  return;
+                }
+                // Delete badge (viewport-clamped on all 4 sides)
+                if (Math.hypot(pt.x - bpHit.delX, pt.y - bpHit.y) <= 11 / hitScale) {
+                  deleteCurrentSelection();
+                  return;
+                }
+                // Graph-exclusive corner badges (Edit Lock & Snap Lock)
                 if (selGraph) {
                   // Edit Lock toggle
-                  if (Math.hypot(pt.x - (b.x + b.w - 34 / hitScale), pt.y - (b.y - 14 / hitScale)) <= 11 / hitScale) {
+                  if (Math.hypot(pt.x - bpHit.editX, pt.y - bpHit.y) <= 11 / hitScale) {
                     pushUndoSnapshot();
                     selGraph.graphData.editLocked = !selGraph.graphData.editLocked;
                     scheduleSave();
@@ -20618,7 +20844,7 @@
               return;
             }
             pushUndoSnapshot();
-            const changed = applyTrimAtPoint(page, activeLayer, pt, 14 / z);
+            const changed = applyTrimAtPoint(page, activeLayer, pt, 2 / z);
             state.trimPreview = null;
             state.trimTrail = { pageIdx, points: [{ x: pt.x, y: pt.y }] };
             activePointer = { id: e.pointerId, mode: 'trim', pageIdx, didChange: changed };
@@ -21084,7 +21310,7 @@
                 state.trimPreview = null;
                 if (hadPrev || nextPrev || snapChanged) scheduleFastOverlay(pgIdx);
               } else {
-                const res = findTrimTarget(pg, activeL, p, 14 / (isInf ? state.zoom : 1));
+                const res = findTrimTarget(pg, activeL, p, 2 / (isInf ? state.zoom : 1));
                 const nextPrev = res ? { pageIdx: pgIdx, points: res.previewPts } : null;
                 const hadPrev = !!state.trimPreview;
                 state.trimPreview = nextPrev;
@@ -21422,7 +21648,7 @@
                 if (tPts.length > 220) tPts.shift();
               }
             }
-            if (applyTrimAtPoint(page, activeL, pt, 14 / z)) {
+            if (applyTrimAtPoint(page, activeL, pt, 2 / z)) {
               activePointer.didChange = true;
               invalidateOverlayCache();
               if (!activePointer.trimRaf) {
@@ -22135,75 +22361,8 @@
                 activePointer.altCopy = false;
                 activePointer.didAltCopy = true;
               }
-              // Attach any unlocked components whose center lies inside a dragged graph so they move with the graph
-              // (without adding them to state.selection, so they remain individually selectable & movable).
-              const draggedGraphs = activePointer.origImgs.filter(o => o.ref && o.ref.graphData && !o.ref.locked);
-              activePointer.hasDraggedGraph = draggedGraphs.length > 0;
-              if (draggedGraphs.length > 0) {
-                const mvNote = getActiveNote();
-                const mvPage = mvNote?.pages[activePointer.pageIdx] ? ensurePageLayers(mvNote.pages[activePointer.pageIdx]) : null;
-                const mvLayer = mvPage ? getActiveLayer(mvPage) : null;
-                if (mvLayer) {
-                  const seenIds = new Set();
-                  activePointer.origStrokes.forEach(o => seenIds.add(o.ref.id));
-                  activePointer.origTexts.forEach(o => seenIds.add(o.ref.id));
-                  activePointer.origEqs.forEach(o => seenIds.add(o.ref.id));
-                  (activePointer.origFills || []).forEach(o => seenIds.add(o.ref.id));
-                  activePointer.origImgs.forEach(o => seenIds.add(o.ref.id));
-                  (activePointer.origDims || []).forEach(o => seenIds.add(o.ref.id));
-                  const inAnyGraph = (cx, cy) => draggedGraphs.some(g =>
-                    cx >= g.x && cx <= g.x + (g.ref.w || 0) && cy >= g.y && cy <= g.y + (g.ref.h || 0)
-                  );
-                  for (const st of (mvLayer.strokes || [])) {
-                    if (st.locked || seenIds.has(st.id) || !st.points || !st.points.length) continue;
-                    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-                    for (const pt of st.points) { if (pt.x < x0) x0 = pt.x; if (pt.y < y0) y0 = pt.y; if (pt.x > x1) x1 = pt.x; if (pt.y > y1) y1 = pt.y; }
-                    if (inAnyGraph((x0 + x1) / 2, (y0 + y1) / 2)) {
-                      activePointer.origStrokes.push({ ref: st, points: st.points.map(p => ({ ...p })), geoCenter: st.geoCenter ? { ...st.geoCenter } : null, splineControlPoints: st.splineControlPoints ? st.splineControlPoints.map(p => ({ ...p })) : null });
-                      seenIds.add(st.id);
-                    }
-                  }
-                  for (const t of (mvLayer.texts || [])) {
-                    if (t.locked || seenIds.has(t.id)) continue;
-                    const tw = t.w || t._w || 60, th = t.h || t._h || 24;
-                    if (inAnyGraph(t.x + tw / 2, t.y + th / 2)) {
-                      activePointer.origTexts.push({ ref: t, x: t.x, y: t.y });
-                      seenIds.add(t.id);
-                    }
-                  }
-                  for (const eq of (mvLayer.equations || [])) {
-                    if (eq.locked || seenIds.has(eq.id)) continue;
-                    if (inAnyGraph(eq.x + (eq.w || 0) / 2, eq.y + (eq.h || 0) / 2)) {
-                      activePointer.origEqs.push({ ref: eq, x: eq.x, y: eq.y });
-                      seenIds.add(eq.id);
-                    }
-                  }
-                  for (const fl of (mvLayer.fills || [])) {
-                    if (fl.locked || seenIds.has(fl.id)) continue;
-                    if (inAnyGraph(fl.x + (fl.w || 0) / 2, fl.y + (fl.h || 0) / 2)) {
-                      if (!activePointer.origFills) activePointer.origFills = [];
-                      activePointer.origFills.push({ ref: fl, x: fl.x, y: fl.y });
-                      seenIds.add(fl.id);
-                    }
-                  }
-                  for (const im of (mvLayer.images || [])) {
-                    if (im.locked || im.graphData || seenIds.has(im.id)) continue;
-                    if (inAnyGraph(im.x + (im.w || 0) / 2, im.y + (im.h || 0) / 2)) {
-                      activePointer.origImgs.push({ ref: im, x: im.x, y: im.y });
-                      seenIds.add(im.id);
-                    }
-                  }
-                  for (const d of (mvLayer.dims || [])) {
-                    if (d.locked || seenIds.has(d.id)) continue;
-                    const db = getDimBBox(d);
-                    if (db && isFinite(db.x0) && inAnyGraph((db.x0 + db.x1) / 2, (db.y0 + db.y1) / 2)) {
-                      if (!activePointer.origDims) activePointer.origDims = [];
-                      activePointer.origDims.push({ ref: d, orig: { ...d } });
-                      seenIds.add(d.id);
-                    }
-                  }
-                }
-              }
+              // Keep track of whether a graph is being dragged so ghost-snapping stays suppressed
+              activePointer.hasDraggedGraph = activePointer.origImgs.some(o => o.ref && o.ref.graphData && !o.ref.locked);
               // Build one-time background cache excluding moving objects for smooth 60-120fps dragging
               const mvIds = new Set();
               const mvEntries = [];
@@ -22222,6 +22381,15 @@
               } finally {
                 selDragSkipSet = null;
               }
+              // Two-layer bitmap drag: snapshot selected items ONCE so dragging 500 strokes costs 2 drawImage blits/frame
+              const mvNote2 = getActiveNote();
+              const mvPage2 = mvNote2?.pages[activePointer.pageIdx];
+              activePointer.origBounds = mvPage2 ? getSelectionBounds(mvPage2) : null;
+              activePointer.hasMoveBitmap = (typeof buildSelMoveBitmapCache === 'function')
+                ? buildSelMoveBitmapCache(activePointer.pageIdx, mvEntries)
+                : false;
+              activePointer.lastDx = 0;
+              activePointer.lastDy = 0;
               // Lazy geo-snap cache: only compute when snapping is ON, not dragging a graph, and dragging 1-4 geometric/short strokes
               const sOptMove = state.snapOptions || { endpoint: true, intersection: true, center: true, stroke: true };
               const anySnapEnabled = !!(sOptMove.endpoint || sOptMove.intersection || sOptMove.center || sOptMove.stroke);
@@ -22275,43 +22443,57 @@
             } else {
               state.geoSnapPoint = null;
             }
-            activePointer.origStrokes.forEach(o => {
-              for (let i = 0; i < o.ref.points.length; i++) {
-                o.ref.points[i].x = o.points[i].x + dx;
-                o.ref.points[i].y = o.points[i].y + dy;
-              }
-              if (o.geoCenter) {
-                o.ref.geoCenter = { x: o.geoCenter.x + dx, y: o.geoCenter.y + dy };
-              }
-              if (o.splineControlPoints && o.ref.splineControlPoints) {
-                for (let i = 0; i < o.splineControlPoints.length; i++) {
-                  o.ref.splineControlPoints[i].x = o.splineControlPoints[i].x + dx;
-                  o.ref.splineControlPoints[i].y = o.splineControlPoints[i].y + dy;
-                }
-              }
-              o.ref._bbox = null;
-            });
-            activePointer.origTexts.forEach(o => { o.ref.x = o.x + dx; o.ref.y = o.y + dy; });
-            activePointer.origEqs.forEach(o => { o.ref.x = o.x + dx; o.ref.y = o.y + dy; });
-            (activePointer.origFills || []).forEach(o => { o.ref.x = o.x + dx; o.ref.y = o.y + dy; });
-            activePointer.origImgs.forEach(o => { o.ref.x = o.x + dx; o.ref.y = o.y + dy; });
-            (activePointer.origDims || []).forEach(o => {
-              Object.assign(o.ref, o.orig);
-              moveDimBy(o.ref, dx, dy);
-            });
-            if (activePointer.hasMoveCache && activePointer.movingEntries) {
+            activePointer.lastDx = dx;
+            activePointer.lastDy = dy;
+            if (activePointer.hasMoveBitmap && typeof renderSelMoveBitmapFromCache === 'function') {
               if (!selMoveRaf) {
                 const pIdx = activePointer.pageIdx;
-                const mvE = activePointer.movingEntries;
                 selMoveRaf = requestAnimationFrame(() => {
                   selMoveRaf = null;
-                  if (activePointer && activePointer.mode === 'sel-move' && activePointer.hasMoveCache) {
-                    renderSelMoveFromCache(pIdx, mvE);
+                  if (activePointer && activePointer.mode === 'sel-move' && activePointer.hasMoveBitmap) {
+                    renderSelMoveBitmapFromCache(pIdx, activePointer.lastDx || 0, activePointer.lastDy || 0, activePointer.origBounds);
                   }
                 });
               }
             } else {
-              scheduleSelPageRender(activePointer.pageIdx);
+              activePointer.origStrokes.forEach(o => {
+                for (let i = 0; i < o.ref.points.length; i++) {
+                  o.ref.points[i].x = o.points[i].x + dx;
+                  o.ref.points[i].y = o.points[i].y + dy;
+                }
+                if (o.geoCenter) {
+                  o.ref.geoCenter = { x: o.geoCenter.x + dx, y: o.geoCenter.y + dy };
+                }
+                if (o.splineControlPoints && o.ref.splineControlPoints) {
+                  for (let i = 0; i < o.splineControlPoints.length; i++) {
+                    o.ref.splineControlPoints[i].x = o.splineControlPoints[i].x + dx;
+                    o.ref.splineControlPoints[i].y = o.splineControlPoints[i].y + dy;
+                  }
+                }
+                o.ref._bbox = null;
+              });
+              activePointer.origTexts.forEach(o => { o.ref.x = o.x + dx; o.ref.y = o.y + dy; });
+              activePointer.origEqs.forEach(o => { o.ref.x = o.x + dx; o.ref.y = o.y + dy; });
+              (activePointer.origFills || []).forEach(o => { o.ref.x = o.x + dx; o.ref.y = o.y + dy; });
+              activePointer.origImgs.forEach(o => { o.ref.x = o.x + dx; o.ref.y = o.y + dy; });
+              (activePointer.origDims || []).forEach(o => {
+                Object.assign(o.ref, o.orig);
+                moveDimBy(o.ref, dx, dy);
+              });
+              if (activePointer.hasMoveCache && activePointer.movingEntries) {
+                if (!selMoveRaf) {
+                  const pIdx = activePointer.pageIdx;
+                  const mvE = activePointer.movingEntries;
+                  selMoveRaf = requestAnimationFrame(() => {
+                    selMoveRaf = null;
+                    if (activePointer && activePointer.mode === 'sel-move' && activePointer.hasMoveCache) {
+                      renderSelMoveFromCache(pIdx, mvE);
+                    }
+                  });
+                }
+              } else {
+                scheduleSelPageRender(activePointer.pageIdx);
+              }
             }
           } else if (activePointer.mode === 'graph-pan-origin') {
             const ap = activePointer;
@@ -23042,6 +23224,43 @@
           }
           state.geoSnapPoint = null;
           geoSnapCache = null;
+          if (activePointer.mode === 'sel-move' && activePointer.dragging && activePointer.hasMoveBitmap) {
+            const fdx = activePointer.lastDx || 0;
+            const fdy = activePointer.lastDy || 0;
+            if (fdx !== 0 || fdy !== 0) {
+              activePointer.origStrokes.forEach(o => {
+                for (let i = 0; i < o.ref.points.length; i++) {
+                  o.ref.points[i].x = o.points[i].x + fdx;
+                  o.ref.points[i].y = o.points[i].y + fdy;
+                }
+                if (o.geoCenter) {
+                  o.ref.geoCenter = { x: o.geoCenter.x + fdx, y: o.geoCenter.y + fdy };
+                }
+                if (o.splineControlPoints && o.ref.splineControlPoints) {
+                  for (let i = 0; i < o.splineControlPoints.length; i++) {
+                    o.splineControlPoints[i].x = o.splineControlPoints[i].x + fdx;
+                    o.splineControlPoints[i].y = o.splineControlPoints[i].y + fdy;
+                  }
+                }
+                o.ref._bbox = null;
+              });
+              activePointer.origTexts.forEach(o => { o.ref.x = o.x + fdx; o.ref.y = o.y + fdy; });
+              activePointer.origEqs.forEach(o => { o.ref.x = o.x + fdx; o.ref.y = o.y + fdy; });
+              (activePointer.origFills || []).forEach(o => { o.ref.x = o.x + fdx; o.ref.y = o.y + fdy; });
+              activePointer.origImgs.forEach(o => { o.ref.x = o.x + fdx; o.ref.y = o.y + fdy; });
+              (activePointer.origDims || []).forEach(o => {
+                Object.assign(o.ref, o.orig);
+                moveDimBy(o.ref, fdx, fdy);
+              });
+            }
+            if (typeof selMoveCacheValid !== 'undefined') {
+              selMoveCacheValid = false;
+              if (typeof selMoveCacheCanvas !== 'undefined') {
+                selMoveCacheCanvas.width = 0;
+                selMoveCacheCanvas.height = 0;
+              }
+            }
+          }
           if ((activePointer.mode === 'sel-move' && activePointer.dragging) ||
               (activePointer.mode === 'sel-rotate' && activePointer.hasMoveCache) ||
               (activePointer.mode === 'node-edit' && activePointer.dragging)) {
@@ -23778,7 +23997,7 @@
         const base = getCurrentEditorBaseStyle();
         const ls = Math.max(1, Math.min(3, parseFloat(document.getElementById('textLineSpacingSelect')?.value) || 1.3));
         const text = getRichEditorText(inp);
-        const meas = document.createElement('canvas').getContext('2d');
+        const meas = (window._sharedMeasCtx || (window._sharedMeasCtx = document.createElement('canvas').getContext('2d')));
         meas.font = `${base.fontSize * z}px ${base.fontFamily}`;
         const lines = text.split('\n');
         let maxW = 60 * z;
@@ -26557,7 +26776,10 @@
           }
           showToast('Safe startup: skipped reopening the last heavy note after a crash. You can delete or reopen it from the sidebar.', 5200);
         } else {
-          openNote(sorted[0].id);
+          let lastNoteId = null;
+          try { lastNoteId = localStorage.getItem('goatnote_last_note_id'); } catch {}
+          const lastNote = lastNoteId ? state.notes.find(n => String(n.id) === String(lastNoteId)) : null;
+          openNote(lastNote ? lastNote.id : sorted[0].id);
         }
         if (isMobileOrTablet() && !state.fsRootHandle && el.mobileBackupWarnBackdrop) {
           let seen = false;
